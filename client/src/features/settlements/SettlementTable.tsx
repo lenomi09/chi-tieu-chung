@@ -265,8 +265,8 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
         </Alert>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/25 p-3">
+        <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           <DatePicker
             value={dateFrom}
             onChange={setDateFrom}
@@ -328,7 +328,7 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
       </div>
 
       {isAdmin && selectedIds.size > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border bg-accent/40 px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 shadow-xs">
           <span className="text-sm font-medium">Đã chọn {selectedIds.size} thanh toán</span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
@@ -365,7 +365,7 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
             {pageItems.map((s) => (
               <div
                 key={s.id}
-                className="flex cursor-pointer items-start justify-between gap-2 rounded-lg border p-3 outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+                className="flex cursor-pointer items-start justify-between gap-2 rounded-xl border border-border/80 bg-card p-3 shadow-xs outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40"
                 role="button"
                 tabIndex={0}
                 onClick={() => setDetailSettlement(s)}
@@ -388,21 +388,23 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
                     />
                   )}
                   <div className="min-w-0">
-                    <p className="break-words text-sm">
-                      <span className="font-medium">{memberName.get(s.fromId) ?? '?'}</span> trả cho{' '}
-                      <span className="font-medium">{memberName.get(s.toId) ?? '?'}</span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="min-w-0 truncate text-sm">
+                        <span className="font-medium">{memberName.get(s.fromId) ?? '?'}</span> trả cho{' '}
+                        <span className="font-medium">{memberName.get(s.toId) ?? '?'}</span>
+                      </p>
                       {s.matches === false && (
                         <AlertTriangle
-                          className="ml-1.5 inline size-3.5 align-text-top text-warning"
+                          className="size-3.5 shrink-0 text-warning"
                           aria-label="Chưa khớp số nợ thực tế"
                         />
                       )}
-                    </p>
+                    </div>
                     <p className="text-xs text-muted-foreground">Ngày thanh toán: {formatDate(s.date)}</p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3" onClick={(ev) => ev.stopPropagation()}>
-                  <span className="font-medium">{formatCurrency(s.amount)}</span>
+                  <span className="font-medium tabular-nums">{formatCurrency(s.amount)}</span>
                   <Badge variant={statusVariant[s.status]}>{statusLabel[s.status]}</Badge>
                   <SettlementRowActions settlement={s} isAdmin={isAdmin} />
                 </div>
@@ -416,7 +418,7 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
             {pageItems.map((s) => (
               <div
                 key={s.id}
-                className="flex cursor-pointer flex-col gap-2 rounded-lg border p-3 outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+                className="flex cursor-pointer flex-col gap-2 rounded-xl border border-border/80 bg-card p-3 shadow-xs outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40"
                 role="button"
                 tabIndex={0}
                 onClick={() => setDetailSettlement(s)}
@@ -439,18 +441,20 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
                         aria-label={`Chọn thanh toán ${memberName.get(s.fromId) ?? '?'} trả ${memberName.get(s.toId) ?? '?'}`}
                       />
                     )}
-                    <p className="break-words text-sm">
-                      <span className="font-medium">{memberName.get(s.fromId) ?? '?'}</span> trả cho{' '}
-                      <span className="font-medium">{memberName.get(s.toId) ?? '?'}</span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="min-w-0 truncate text-sm">
+                        <span className="font-medium">{memberName.get(s.fromId) ?? '?'}</span> trả cho{' '}
+                        <span className="font-medium">{memberName.get(s.toId) ?? '?'}</span>
+                      </p>
                       {s.matches === false && (
                         <AlertTriangle
-                          className="ml-1.5 inline size-3.5 align-text-top text-warning"
+                          className="size-3.5 shrink-0 text-warning"
                           aria-label="Chưa khớp số nợ thực tế"
                         />
                       )}
-                    </p>
+                    </div>
                   </div>
-                  <span className="shrink-0 font-medium">{formatCurrency(s.amount)}</span>
+                  <span className="shrink-0 font-medium tabular-nums">{formatCurrency(s.amount)}</span>
                 </div>
 
                 <div className="flex items-end justify-between gap-2">

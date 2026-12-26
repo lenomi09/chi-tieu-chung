@@ -27,19 +27,19 @@ function DatePicker({ value, onChange, placeholder, disabled, className, ...aria
           variant="outline"
           aria-label={aria['aria-label']}
           className={cn(
-            'h-9 w-full min-w-0 justify-start gap-2 px-3 font-normal',
+            'h-10 w-full min-w-0 justify-start gap-2 px-3 font-normal',
             !value && 'text-muted-foreground',
             className
           )}
         >
-          <CalendarIcon className="size-4 shrink-0 opacity-60" />
-          <span className="truncate">{value ? formatDate(value) : placeholder}</span>
+          <CalendarIcon className="size-4 shrink-0 opacity-70" />
+          <span className="min-w-0 truncate">{value ? formatDate(value) : placeholder}</span>
           {value && (
             <span
               role="button"
               tabIndex={0}
               aria-label={`Xoá ${aria['aria-label'].toLowerCase()}`}
-              className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
               onClick={(ev) => {
                 ev.stopPropagation()
                 onChange('')

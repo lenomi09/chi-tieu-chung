@@ -1,4 +1,4 @@
-import { Moon, Plus, Sun } from 'lucide-react'
+import { HandCoins, Moon, Plus, ReceiptText, Sun, Users } from 'lucide-react'
 import * as React from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -55,9 +55,9 @@ function AppShell() {
   const isAdmin = state.isAdmin
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-[1400px] flex-col gap-4 p-4 sm:p-6 lg:px-10 lg:py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold sm:text-xl">Chi tiêu chung</h1>
+    <div className="mx-auto flex min-h-svh w-full max-w-[1400px] flex-col gap-5 p-4 sm:p-6 lg:gap-6 lg:px-10 lg:py-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Chi tiêu chung</h1>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ThemeToggle />
           <ManageDialog />
@@ -76,7 +76,10 @@ function AppShell() {
           Bấm vào 1 người để xem chi tiết ai nợ ai/họ nợ ai (thay cho mục "Ai nợ ai" riêng trước đây). */}
       <Card>
         <CardHeader>
-          <CardTitle>Tổng kết</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="size-4 text-primary" aria-hidden="true" />
+            Tổng kết
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <SummaryPanel
@@ -91,7 +94,10 @@ function AppShell() {
 
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Khoản chi</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <ReceiptText className="size-4 text-primary" aria-hidden="true" />
+            Khoản chi
+          </CardTitle>
           <Dialog open={addExpenseOpen} onOpenChange={setAddExpenseOpen}>
             <DialogTrigger asChild>
               <Button size="sm">
@@ -118,7 +124,10 @@ function AppShell() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Lịch sử thanh toán</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <HandCoins className="size-4 text-primary" aria-hidden="true" />
+            Lịch sử thanh toán
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <SettlementTable settlements={state.settlements} members={state.members} isAdmin={isAdmin} />

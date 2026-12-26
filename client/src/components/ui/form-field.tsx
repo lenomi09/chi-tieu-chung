@@ -20,7 +20,7 @@ interface FormFieldProps {
 function FormField({ id, label, error, hint, valid, required, className, children }: FormFieldProps) {
   const messageId = `${id}-message`
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div className={cn('flex flex-col gap-2', className)}>
       <Label htmlFor={id}>
         {label}
         {required && (

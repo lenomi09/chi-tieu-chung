@@ -56,7 +56,7 @@ function MemberRow({ member, isAdmin }: { member: Member; isAdmin: boolean }) {
 
   if (editing) {
     return (
-      <form onSubmit={handleSubmit(onRename)} className="flex flex-col gap-1 rounded-md border border-input bg-background p-1">
+      <form onSubmit={handleSubmit(onRename)} className="flex flex-col gap-1 rounded-lg border border-primary/40 bg-card p-1 shadow-xs">
         <div className="flex items-center gap-1">
           <Input
             className="h-8 min-w-0 flex-1"
@@ -93,8 +93,8 @@ function MemberRow({ member, isAdmin }: { member: Member; isAdmin: boolean }) {
   }
 
   return (
-    <div className="flex items-start justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-accent/50">
-      <span className="min-w-0 break-words text-sm">{member.name}</span>
+    <div className="flex min-w-0 items-start justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-accent/50">
+      <span className="min-w-0 truncate text-sm">{member.name}</span>
       {isAdmin && (
         <div className="flex shrink-0 items-center gap-1">
           <Button
@@ -126,7 +126,7 @@ function MemberList({ members, isAdmin }: { members: Member[]; isAdmin: boolean 
     return <EmptyState title="Chưa có thành viên nào" description="Thêm thành viên đầu tiên ở bên dưới." />
   }
   return (
-    <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
       {members.map((m) => (
         <MemberRow key={m.id} member={m} isAdmin={isAdmin} />
       ))}

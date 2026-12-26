@@ -51,7 +51,7 @@ function ReceiptUpload({ value, onChange, onErrorMessage, onView }: ReceiptUploa
 
   if (value) {
     return (
-      <div className="relative w-full max-w-[220px] overflow-hidden rounded-md border border-input">
+      <div className="relative w-full max-w-[220px] overflow-hidden rounded-lg border border-input">
         {onView ? (
           <button
             type="button"
@@ -94,7 +94,7 @@ function ReceiptUpload({ value, onChange, onErrorMessage, onView }: ReceiptUploa
         handleFile(e.dataTransfer.files[0])
       }}
       className={cn(
-        'flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground outline-none transition-colors',
+        'flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center text-xs text-muted-foreground outline-none transition-colors',
         'hover:border-primary/50 hover:bg-accent/40',
         'focus-visible:ring-2 focus-visible:ring-ring/40',
         dragActive && 'border-primary bg-accent/50'

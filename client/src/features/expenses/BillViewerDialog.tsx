@@ -194,7 +194,7 @@ function BillViewerDialog({ src, onOpenChange }: BillViewerDialogProps) {
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-black/60 text-white outline-none transition-colors hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white/70"
+              className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-black/70 text-white outline-none transition-colors hover:bg-black/85 focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <X className="size-5" />
               <span className="sr-only">Đóng</span>

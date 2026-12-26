@@ -58,7 +58,7 @@ function DebtRow({ debt, fromName, toName, isAdmin, isPending, onOpenDetail }: D
 
   return (
     <div
-      className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+      className="flex cursor-pointer items-center justify-between gap-2 px-3.5 py-3 text-sm outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40"
       role="button"
       tabIndex={0}
       onClick={onOpenDetail}
@@ -70,15 +70,15 @@ function DebtRow({ debt, fromName, toName, isAdmin, isPending, onOpenDetail }: D
         }
       }}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        <span className="break-words font-medium">{fromName}</span>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0 truncate font-medium">{fromName}</span>
         <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="break-words font-medium">{toName}</span>
+        <span className="min-w-0 truncate font-medium">{toName}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2" onClick={(ev) => ev.stopPropagation()}>
-        <span className="font-semibold text-destructive">{formatCurrency(debt.amount)}</span>
+        <span className="font-semibold tabular-nums text-destructive">{formatCurrency(debt.amount)}</span>
         {isPending ? (
-          <span className="rounded-md border border-input px-2.5 py-1.5 text-xs text-muted-foreground">
+          <span className="rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-[11px] font-medium text-warning">
             Đang chờ duyệt
           </span>
         ) : (

@@ -278,7 +278,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
 
   return (
     <>
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
       {errors.root?.message && (
         <Alert variant="destructive">
           <AlertDescription>{errors.root.message}</AlertDescription>
@@ -338,7 +338,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
         </Select>
       </FormField>
 
-      <div className="flex flex-col gap-3 rounded-lg border border-input bg-muted/20 p-3">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/25 p-4">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <Label id="expense-share-label">Chia cho</Label>
@@ -370,10 +370,10 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
               return (
                 <label
                   key={m.id}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-sm hover:bg-accent/50"
+                  className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent/50"
                 >
                   <Checkbox checked={checked} onCheckedChange={(v) => toggleMember(m.id, v === true)} />
-                  <span className="break-words">{m.name}</span>
+                  <span className="min-w-0 truncate">{m.name}</span>
                 </label>
               )
             })}
@@ -387,7 +387,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           <Label id="expense-split-mode-label">Cách chia</Label>
-          <div role="group" aria-labelledby="expense-split-mode-label" className="flex gap-1 rounded-md border border-input bg-background p-0.5">
+          <div role="group" aria-labelledby="expense-split-mode-label" className="flex gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -397,7 +397,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
               aria-pressed={splitUiMode === 'equal'}
               className={cn(
                 'rounded px-2.5 py-1 text-xs transition-colors',
-                splitUiMode === 'equal' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
+                splitUiMode === 'equal' ? 'bg-card font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:bg-accent'
               )}
             >
               Chia đều
@@ -412,7 +412,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
               aria-pressed={splitUiMode === 'byItem'}
               className={cn(
                 'rounded px-2.5 py-1 text-xs transition-colors',
-                splitUiMode === 'byItem' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
+                splitUiMode === 'byItem' ? 'bg-card font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:bg-accent'
               )}
             >
               Chia theo món
@@ -428,7 +428,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
               <>
                 <div className="flex flex-col gap-2">
                   {items.map((item, idx) => (
-                    <div key={item.id} className="flex flex-col gap-1.5 rounded-md border border-input bg-background p-2">
+                    <div key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-card p-2.5">
                       <div className="flex items-center gap-1.5">
                         <Input
                           placeholder={`Món ${idx + 1} (không bắt buộc)`}
@@ -463,14 +463,14 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                             return (
                               <label
                                 key={m.id}
-                                className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs hover:bg-accent/50"
+                                className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-accent/50"
                               >
                                 <Checkbox
                                   className="size-3.5"
                                   checked={checked}
                                   onCheckedChange={(v) => toggleItemMember(item.id, m.id, v === true)}
                                 />
-                                <span className="break-words">{m.name}</span>
+                                <span className="min-w-0 truncate">{m.name}</span>
                               </label>
                             )
                           })}
@@ -492,7 +492,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                     tất cả, còn phần dư chỉ chia cho vài người, không phải
                     ai cũng nhận phần dư). */}
                 <div className="flex flex-col gap-1.5 rounded-md border border-dashed border-input bg-background p-2">
-                  <p className={cn('text-xs font-medium', remainingForItems < 0 ? 'text-destructive' : 'text-foreground')}>
+                  <p className={cn('text-xs font-medium tabular-nums', remainingForItems < 0 ? 'text-destructive' : 'text-foreground')}>
                     {remainingForItems < 0
                       ? `Tổng các món vượt quá tổng tiền ${formatCurrency(Math.abs(remainingForItems))}`
                       : `Phần còn lại: ${formatCurrency(remainingForItems)} — chia cho`}
@@ -506,14 +506,14 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                           return (
                             <label
                               key={m.id}
-                              className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs hover:bg-accent/50"
+                              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-accent/50"
                             >
                               <Checkbox
                                 className="size-3.5"
                                 checked={checked}
                                 onCheckedChange={(v) => toggleRemainingMember(m.id, v === true)}
                               />
-                              <span className="break-words">{m.name}</span>
+                              <span className="min-w-0 truncate">{m.name}</span>
                             </label>
                           )
                         })}
@@ -530,7 +530,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                     món" (byItemTouched=false, số cũ vẫn giữ nguyên). */}
                 <p
                   className={cn(
-                    'flex items-center gap-1 text-xs',
+                    'flex items-center gap-1 text-xs tabular-nums',
                     remaining === 0 ? 'text-success' : 'text-muted-foreground'
                   )}
                 >
@@ -566,7 +566,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
         )}
       </div>
 
-      <Button type="submit" loading={isSubmitting || receiptLoading} disabled={receiptLoading} className="self-start">
+      <Button type="submit" loading={isSubmitting || receiptLoading} disabled={receiptLoading} className="self-stretch sm:self-start">
         {receiptLoading
           ? 'Đang tải ảnh bill...'
           : expense

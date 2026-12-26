@@ -15,12 +15,14 @@ function EmptyState({ icon: Icon = Inbox, title, description, action, className 
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-10 text-center',
+        'flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/80 bg-muted/20 px-6 py-12 text-center',
         className
       )}
     >
-      <Icon className="size-8 text-muted-foreground/60" aria-hidden="true" />
-      <p className="text-sm font-medium text-foreground">{title}</p>
+      <span className="flex size-11 items-center justify-center rounded-full bg-muted">
+        <Icon className="size-5 text-muted-foreground/70" aria-hidden="true" />
+      </span>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>

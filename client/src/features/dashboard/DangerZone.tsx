@@ -29,8 +29,8 @@ function DangerZone() {
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
-      <div className="flex items-center gap-2 text-sm font-medium text-destructive">
+    <div className="flex flex-col gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.06] p-4 shadow-xs">
+      <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
         <AlertTriangle className="size-4" aria-hidden="true" />
         Khu vực nguy hiểm
       </div>

@@ -10,7 +10,7 @@ interface PaginationProps {
 function Pagination({ page, pageCount, onPageChange }: PaginationProps) {
   if (pageCount <= 1) return null
   return (
-    <div className="flex items-center justify-between gap-2 pt-2" aria-label="Điều hướng trang">
+    <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3" aria-label="Điều hướng trang">
       <Button
         type="button"
         variant="outline"
@@ -21,7 +21,7 @@ function Pagination({ page, pageCount, onPageChange }: PaginationProps) {
         <ChevronLeft />
         Trước
       </Button>
-      <span className="text-xs text-muted-foreground">
+      <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium tabular-nums text-muted-foreground">
         Trang {page}/{pageCount}
       </span>
       <Button

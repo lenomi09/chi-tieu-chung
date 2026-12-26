@@ -3,13 +3,13 @@ import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
-const alertVariants = cva('relative flex w-full gap-3 rounded-lg border p-3 text-sm', {
+const alertVariants = cva('relative flex w-full gap-3 rounded-lg border p-3.5 text-sm shadow-xs', {
   variants: {
     variant: {
-      default: 'bg-muted/50 border-border text-foreground',
-      destructive: 'border-destructive/30 bg-destructive/10 text-destructive',
-      success: 'border-success/30 bg-success/10 text-success',
-      warning: 'border-warning/40 bg-warning/15 text-warning',
+      default: 'bg-muted/40 border-border/80 text-foreground',
+      destructive: 'border-destructive/25 bg-destructive/[0.07] text-destructive',
+      success: 'border-success/25 bg-success/[0.08] text-success',
+      warning: 'border-warning/30 bg-warning/[0.10] text-warning',
     },
   },
   defaultVariants: { variant: 'default' },
@@ -35,7 +35,7 @@ function Alert({ className, variant = 'default', children, ...props }: AlertProp
 }
 
 function AlertTitle({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('font-medium', className)} {...props} />
+  return <p className={cn('font-semibold', className)} {...props} />
 }
 
 function AlertDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {

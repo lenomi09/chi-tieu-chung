@@ -234,8 +234,8 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/25 p-3">
+        <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             placeholder="Tìm theo mô tả..."
             value={search}
@@ -303,7 +303,7 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
       </div>
 
       {isAdmin && selectedIds.size > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border bg-accent/40 px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 shadow-xs">
           <span className="text-sm font-medium">Đã chọn {selectedIds.size} khoản chi</span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
@@ -321,9 +321,9 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
         <EmptyState title="Không có khoản chi nào" description="Thử đổi bộ lọc hoặc thêm khoản chi mới." />
       ) : (
         <>
-          <div className="hidden overflow-x-auto rounded-lg border md:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-border/80 md:block">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+              <thead className="bg-muted/60 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 <tr>
                   {isAdmin && (
                     <th className="px-3 py-2">
@@ -347,7 +347,7 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
                 {pageItems.map((e) => (
                   <tr
                     key={e.id}
-                    className="cursor-pointer border-t outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+                    className="cursor-pointer border-t border-border/60 outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent/60"
                     tabIndex={0}
                     onClick={() => setDetailExpense(e)}
                     onKeyDown={(ev) => {
@@ -375,9 +375,9 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
                       </td>
                     )}
                     <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{formatDate(e.date)}</td>
-                    <td className="max-w-[240px] break-words px-3 py-2">{e.description}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-medium">{formatCurrency(e.amount)}</td>
-                    <td className="whitespace-nowrap px-3 py-2">{memberName.get(e.payerId) ?? '?'}</td>
+                    <td className="px-3 py-2"><div className="max-w-[240px] truncate">{e.description}</div></td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatCurrency(e.amount)}</td>
+                    <td className="px-3 py-2"><div className="max-w-[160px] truncate">{memberName.get(e.payerId) ?? '?'}</div></td>
                     <td className="whitespace-nowrap px-3 py-2">
                       <ExpenseStatusBadge status={e.status} />
                     </td>
@@ -412,7 +412,7 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
             {pageItems.map((e) => (
               <div
                 key={e.id}
-                className="cursor-pointer rounded-lg border p-3 outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+                className="cursor-pointer rounded-xl border border-border/80 bg-card p-3.5 shadow-xs outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40"
                 role="button"
                 tabIndex={0}
                 onClick={() => setDetailExpense(e)}
@@ -438,13 +438,13 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
                       />
                     )}
                     <div className="min-w-0">
-                      <p className="break-words text-sm font-medium">{e.description}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="truncate text-sm font-medium">{e.description}</p>
+                      <p className="truncate text-xs text-muted-foreground">
                         {formatDate(e.date)} · {memberName.get(e.payerId) ?? '?'} đã trả
                       </p>
                     </div>
                   </div>
-                  <span className={cn('shrink-0 font-medium')}>{formatCurrency(e.amount)}</span>
+                  <span className={cn('shrink-0 font-medium tabular-nums')}>{formatCurrency(e.amount)}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   <div className="flex items-center gap-2">

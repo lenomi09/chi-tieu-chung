@@ -48,7 +48,7 @@ function AddMemberForm() {
             </p>
           )}
         </div>
-        <Button type="submit" loading={isSubmitting}>
+        <Button type="submit" loading={isSubmitting} className="h-10">
           {!isSubmitting && <UserPlus />}
           Thêm
         </Button>

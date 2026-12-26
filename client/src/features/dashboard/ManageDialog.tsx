@@ -39,12 +39,16 @@ function ManageDialog() {
             {isAdmin ? 'Thành viên và các thao tác quản trị khác.' : 'Danh sách thành viên trong nhóm.'}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-3">
             <MemberList members={state.members} isAdmin={isAdmin} />
             {isAdmin && <AddMemberForm />}
           </div>
-          {isAdmin && <DangerZone />}
+          {isAdmin && (
+            <div className="border-t border-border/60 pt-4">
+              <DangerZone />
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -71,11 +71,11 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
 
   return (
     <>
-      <div>
-        <DialogTitle className="pr-6">
+      <div className="min-w-0">
+        <DialogTitle className="truncate pr-6" title={`${fromName} nợ ${toName}`}>
           {fromName} nợ {toName}
         </DialogTitle>
-        <DialogDescription>{formatCurrency(debt.amount)}</DialogDescription>
+        <DialogDescription className="tabular-nums">{formatCurrency(debt.amount)}</DialogDescription>
       </div>
 
       {loading ? (
@@ -120,16 +120,16 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
               {/* Tiêu đề "X nợ Y" ở trên luôn đứng yên (nằm ngoài khung này) —
                   chỉ riêng danh sách khoản chi tự cuộn trong chiều cao giới
                   hạn khi mở hết, không kéo cả tiêu đề trôi mất theo. */}
-              <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
+              <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
                 {visibleItems.map((item) => (
-                  <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                  <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate">{item.description}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="truncate text-xs text-muted-foreground">
                         {formatDate(item.date)} · {memberName.get(item.ower) ?? '?'} chịu phần này
                       </p>
                     </div>
-                    <span className="shrink-0 font-medium">{formatCurrency(item.amount)}</span>
+                    <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.amount)}</span>
                   </div>
                 ))}
               </div>

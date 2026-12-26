@@ -14,9 +14,9 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm outline-none transition-[color,box-shadow,border-color]',
-      'hover:border-foreground/30',
-      'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40',
+      'flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow,border-color]',
+      'hover:border-foreground/25',
+      'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
       'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted',
       'aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/25',
       'data-[placeholder]:text-muted-foreground',
@@ -24,7 +24,7 @@ const SelectTrigger = React.forwardRef<
     )}
     {...props}
   >
-    <span className="truncate">{children}</span>
+    <span className="min-w-0 truncate">{children}</span>
     <SelectPrimitive.Icon asChild>
       <ChevronDown className="size-4 shrink-0 opacity-60" />
     </SelectPrimitive.Icon>
@@ -41,7 +41,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md',
+        'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-lg border border-border/80 bg-popover text-popover-foreground shadow-lg',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
         position === 'popper' &&
           'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
@@ -62,7 +62,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none',
+      'relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-sm outline-none',
       'focus:bg-accent focus:text-accent-foreground',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className

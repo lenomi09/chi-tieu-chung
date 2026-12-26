@@ -58,11 +58,11 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
       <DialogContent>
         {settlement && (
           <>
-            <DialogHeader>
-              <DialogTitle className="pr-6">
+            <DialogHeader className="min-w-0">
+              <DialogTitle className="truncate pr-6" title={`${fromName} trả cho ${toName}`}>
                 {fromName} trả cho {toName}
               </DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="tabular-nums">
                 {formatCurrency(settlement.amount)} · Ngày thanh toán {formatDate(settlement.date)}
               </DialogDescription>
             </DialogHeader>
@@ -74,7 +74,7 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
             ) : !explain ? (
               <EmptyState title="Không tải được chi tiết" description="Thử mở lại sau." />
             ) : (
-              <div className="flex flex-col gap-3 text-sm">
+              <div className="flex min-w-0 flex-col gap-3 text-sm">
                 {(() => {
                   const expected = explain.debtBeforeAToB > 0 ? explain.debtBeforeAToB : explain.debtBeforeBToA
                   const diff = explain.paidAmount - expected
@@ -127,16 +127,16 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
                     const remaining = sortedItems.length - visibleItems.length
                     return (
                       <div className="flex flex-col gap-2">
-                        <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
+                        <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
                           {visibleItems.map((item) => (
-                            <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                            <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-2">
                               <div className="min-w-0">
                                 <p className="truncate">{item.description}</p>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="truncate text-xs text-muted-foreground">
                                   {formatDate(item.date)} · {memberName.get(item.ower) ?? '?'} chịu phần này
                                 </p>
                               </div>
-                              <span className="shrink-0 font-medium">{formatCurrency(item.amount)}</span>
+                              <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.amount)}</span>
                             </div>
                           ))}
                         </div>

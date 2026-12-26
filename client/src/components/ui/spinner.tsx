@@ -13,7 +13,7 @@ function Spinner({ className, label = 'Đang tải...' }: { className?: string; 
 function FullPageSpinner({ label = 'Đang tải dữ liệu...' }: { label?: string }) {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-3 text-muted-foreground">
-      <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+      <Loader2 className="size-8 animate-spin text-primary/70" aria-hidden="true" />
       <p className="text-sm">{label}</p>
     </div>
   )

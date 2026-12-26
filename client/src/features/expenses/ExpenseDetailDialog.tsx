@@ -38,33 +38,35 @@ function ExpenseDetailDialog({ expense, memberName, onOpenChange, onViewReceipt 
       <DialogContent>
         {expense && (
           <>
-            <DialogHeader>
-              <div className="flex items-start gap-2 pr-6">
-                <DialogTitle className="min-w-0 flex-1 break-words">{expense.description}</DialogTitle>
-                <ExpenseStatusBadge status={expense.status} />
+            <DialogHeader className="min-w-0">
+              <div className="flex min-w-0 items-start gap-2 pr-6">
+                <DialogTitle className="min-w-0 flex-1 truncate" title={expense.description}>{expense.description}</DialogTitle>
+                <span className="shrink-0">
+                  <ExpenseStatusBadge status={expense.status} />
+                </span>
               </div>
               <DialogDescription>{formatDate(expense.date)}</DialogDescription>
             </DialogHeader>
 
-            <div className="flex flex-col gap-4 text-sm">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="flex min-w-0 flex-col gap-4 text-sm">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-muted-foreground">Số tiền</p>
-                  <p className="font-semibold">{formatCurrency(expense.amount)}</p>
+                  <p className="font-semibold tabular-nums">{formatCurrency(expense.amount)}</p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Người trả</p>
-                  <p className="font-medium">{memberName.get(expense.payerId) ?? '?'}</p>
+                  <p className="truncate font-medium">{memberName.get(expense.payerId) ?? '?'}</p>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs text-muted-foreground">Chia cho</p>
-                <div className="flex flex-col divide-y rounded-md border">
+                <div className="flex flex-col divide-y rounded-lg border border-border/70">
                   {resolveShares(expense).map(({ memberId, amount }) => (
-                    <div key={memberId} className="flex items-center justify-between px-3 py-1.5">
-                      <span>{memberName.get(memberId) ?? '?'}</span>
-                      <span className="font-medium">{formatCurrency(Math.round(amount))}</span>
+                    <div key={memberId} className="flex items-center justify-between gap-2 px-3 py-2">
+                      <span className="min-w-0 truncate">{memberName.get(memberId) ?? '?'}</span>
+                      <span className="shrink-0 font-medium tabular-nums">{formatCurrency(Math.round(amount))}</span>
                     </div>
                   ))}
                 </div>

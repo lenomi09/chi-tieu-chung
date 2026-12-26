@@ -44,7 +44,7 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
       <DialogContent>
         {member &&
           (detailDebt ? (
-            <div className="flex items-start gap-2">
+            <div className="flex min-w-0 items-start gap-2">
               <Button
                 type="button"
                 variant="ghost"
@@ -61,18 +61,18 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
             </div>
           ) : (
             <>
-              <DialogHeader>
-                <DialogTitle>{member.name}</DialogTitle>
-                <DialogDescription>Các khoản nợ liên quan tới {member.name}.</DialogDescription>
+              <DialogHeader className="min-w-0">
+                <DialogTitle className="truncate" title={member.name}>{member.name}</DialogTitle>
+                <DialogDescription className="min-w-0 truncate" title={`Các khoản nợ liên quan tới ${member.name}.`}>Các khoản nợ liên quan tới {member.name}.</DialogDescription>
               </DialogHeader>
 
-              <div className="flex flex-col gap-4">
+              <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">{member.name} còn nợ</p>
+                  <p className="truncate text-xs font-medium text-muted-foreground">{member.name} còn nợ</p>
                   {owedByMember.length === 0 ? (
-                    <EmptyState title={`${member.name} không nợ ai`} />
+                    <EmptyState title={`${member.name} không nợ ai`} className="[&_p:first-of-type]:max-w-full [&_p:first-of-type]:truncate" />
                   ) : (
-                    <div className="flex flex-col divide-y rounded-lg border">
+                    <div className="flex flex-col divide-y rounded-lg border border-border/70">
                       {owedByMember.map((d) => (
                         <DebtRow
                           key={`${d.fromId}-${d.toId}`}
@@ -89,11 +89,11 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">Nợ {member.name}</p>
+                  <p className="truncate text-xs font-medium text-muted-foreground">Nợ {member.name}</p>
                   {owedToMember.length === 0 ? (
-                    <EmptyState title={`Không ai nợ ${member.name}`} />
+                    <EmptyState title={`Không ai nợ ${member.name}`} className="[&_p:first-of-type]:max-w-full [&_p:first-of-type]:truncate" />
                   ) : (
-                    <div className="flex flex-col divide-y rounded-lg border">
+                    <div className="flex flex-col divide-y rounded-lg border border-border/70">
                       {owedToMember.map((d) => (
                         <DebtRow
                           key={`${d.fromId}-${d.toId}`}
