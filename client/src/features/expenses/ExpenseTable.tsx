@@ -83,7 +83,7 @@ function ExpenseRowActions({ expense, isAdmin }: { expense: Expense; isAdmin: bo
         onClick={async () => {
           const ok = await confirm({
             title: 'Xoá khoản chi này?',
-            description: `"${expense.description}" — ${formatCurrency(expense.amount)}. Không thể hoàn tác.`,
+            description: `${formatCurrency(expense.amount)}. Không thể hoàn tác.`,
             confirmLabel: 'Xoá',
             destructive: true,
           })

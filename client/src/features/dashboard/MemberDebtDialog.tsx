@@ -1,6 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
 import * as React from 'react'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { Debt, Member, Settlement } from '@/lib/types'
@@ -44,21 +42,7 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
       <DialogContent>
         {member &&
           (detailDebt ? (
-            <div className="flex min-w-0 items-start gap-1.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-ml-2 -mt-0.5 size-8 shrink-0 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-                aria-label="Quay lại danh sách nợ"
-                onClick={() => setDetailDebt(null)}
-              >
-                <ArrowLeft className="size-4" />
-              </Button>
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <DebtDetailView debt={detailDebt} memberName={memberName} onBack={() => setDetailDebt(null)} />
-              </div>
-            </div>
+            <DebtDetailView debt={detailDebt} memberName={memberName} onBack={() => setDetailDebt(null)} />
           ) : (
             <>
               <DialogHeader className="min-w-0">

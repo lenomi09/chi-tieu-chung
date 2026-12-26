@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { ArrowLeft, Loader2 } from 'lucide-react'
 import * as React from 'react'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -70,14 +70,30 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
   const toName = memberName.get(debt.toId) ?? '?'
 
   return (
-    <>
-      <div className="min-w-0">
-        <DialogTitle className="truncate pr-6" title={`${fromName} nợ ${toName}`}>
-          {fromName} nợ {toName}
-        </DialogTitle>
-        <DialogDescription className="truncate tabular-nums" title={formatCurrency(debt.amount)}>
-          {formatCurrency(debt.amount)}
-        </DialogDescription>
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Nút quay về nằm trong hàng tiêu đề, KHÔNG chiếm chỗ của phần thân —
+          nhờ vậy alert + danh sách khoản chi bên dưới trải hết bề ngang với lề
+          trái/phải bằng nhau (trước đây nút nằm cạnh cả cột nội dung nên lề
+          trái bị đẩy vào sâu hơn lề phải). */}
+      <div className="flex min-w-0 items-start gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-ml-1 -mt-0.5 size-8 shrink-0 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+          aria-label="Quay lại danh sách nợ"
+          onClick={onBack}
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <DialogTitle className="truncate pr-6" title={`${fromName} nợ ${toName}`}>
+            {fromName} nợ {toName}
+          </DialogTitle>
+          <DialogDescription className="truncate tabular-nums" title={formatCurrency(debt.amount)}>
+            {formatCurrency(debt.amount)}
+          </DialogDescription>
+        </div>
       </div>
 
       {loading ? (
@@ -146,7 +162,7 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
           )
         })()
       )}
-    </>
+    </div>
   )
 }
 
