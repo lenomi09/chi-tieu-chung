@@ -96,6 +96,16 @@ async function doInit() {
   if (!(await columnExists('settlements', 'approved_at'))) {
     await client.execute('ALTER TABLE settlements ADD COLUMN approved_at TEXT');
   }
+  // NULL = chưa xoá (mặc định, kể cả toàn bộ dữ liệu cũ); có giá trị = thời
+  // điểm xoá — khoản đó nằm trong thùng rác, biến khỏi mọi phép tính nợ/số dư
+  // và khỏi danh sách thường, nhưng vẫn còn trong DB để khôi phục. Chỉ xoá
+  // thật khi admin bấm "Xoá vĩnh viễn" trong thùng rác.
+  if (!(await columnExists('expenses', 'deleted_at'))) {
+    await client.execute('ALTER TABLE expenses ADD COLUMN deleted_at TEXT');
+  }
+  if (!(await columnExists('settlements', 'deleted_at'))) {
+    await client.execute('ALTER TABLE settlements ADD COLUMN deleted_at TEXT');
+  }
   // Backfill cho dữ liệu ĐÃ duyệt từ trước khi có cột approved_at: gán mốc
   // đầu ngày (00:00:00) của chính `date` bản ghi đó — không phải giờ thật,
   // nhưng luôn ĐÚNG một sự thật là các khoản này đã được duyệt trước "bây
@@ -171,7 +181,7 @@ async function getExpenses() {
   // qua getExpenseReceipt() khi người dùng thực sự bấm xem.
   const [expRs, shareRs] = await Promise.all([
     client.execute(
-      "SELECT id, date, description, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at FROM expenses ORDER BY date DESC, rowid DESC"
+      "SELECT id, date, description, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at FROM expenses WHERE deleted_at IS NULL ORDER BY date DESC, rowid DESC"
     ),
     client.execute('SELECT expense_id, member_id, amount FROM expense_shares'),
   ]);
@@ -311,16 +321,38 @@ async function correctExpenseTiming(id, { effectiveAt }) {
 
 async function expenseExists(id) {
   await init();
-  const rs = await client.execute({ sql: 'SELECT 1 FROM expenses WHERE id = ?', args: [id] });
+  // Chỉ tính khoản CHƯA xoá — khoản đang trong thùng rác phải bị coi như không
+  // tồn tại để PUT /api/expenses/:id từ chối sửa một "khoản vô hình".
+  const rs = await client.execute({ sql: 'SELECT 1 FROM expenses WHERE id = ? AND deleted_at IS NULL', args: [id] });
   return rs.rows.length > 0;
 }
 
+// Xoá MỀM: chỉ đánh dấu deleted_at, dữ liệu (chia tiền, ảnh bill, món, mốc
+// thời gian) còn nguyên để khôi phục. Xoá thật chỉ qua purgeExpense().
 async function deleteExpense(id) {
+  await init();
+  const rs = await client.execute({
+    sql: 'UPDATE expenses SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL',
+    args: [new Date().toISOString(), id],
+  });
+  return rs.rowsAffected > 0;
+}
+
+async function restoreExpense(id) {
+  await init();
+  const rs = await client.execute({
+    sql: 'UPDATE expenses SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
+    args: [id],
+  });
+  return rs.rowsAffected > 0;
+}
+
+async function purgeExpense(id) {
   await init();
   const results = await client.batch(
     [
       { sql: 'DELETE FROM expense_shares WHERE expense_id = ?', args: [id] },
-      { sql: 'DELETE FROM expenses WHERE id = ?', args: [id] },
+      { sql: 'DELETE FROM expenses WHERE id = ? AND deleted_at IS NOT NULL', args: [id] },
     ],
     'write'
   );
@@ -330,7 +362,7 @@ async function deleteExpense(id) {
 async function getSettlements() {
   await init();
   const rs = await client.execute(
-    'SELECT id, date, from_id, to_id, amount, status, effective_at, approved_at FROM settlements ORDER BY date DESC, rowid DESC'
+    'SELECT id, date, from_id, to_id, amount, status, effective_at, approved_at FROM settlements WHERE deleted_at IS NULL ORDER BY date DESC, rowid DESC'
   );
   return rs.rows.map((r) => ({
     id: r.id,
@@ -388,9 +420,33 @@ async function correctSettlementAmount(id, amount) {
   return rs.rowsAffected > 0;
 }
 
+// Xoá MỀM thanh toán — xem deleteExpense(). Áp dụng cho cả trường hợp xoá TỰ
+// ĐỘNG ở fix-amount (nợ thực tế ≤ 0): thanh toán cũ vẫn vào thùng rác, khôi
+// phục được nếu cần.
 async function deleteSettlement(id) {
   await init();
-  const rs = await client.execute({ sql: 'DELETE FROM settlements WHERE id = ?', args: [id] });
+  const rs = await client.execute({
+    sql: 'UPDATE settlements SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL',
+    args: [new Date().toISOString(), id],
+  });
+  return rs.rowsAffected > 0;
+}
+
+async function restoreSettlement(id) {
+  await init();
+  const rs = await client.execute({
+    sql: 'UPDATE settlements SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
+    args: [id],
+  });
+  return rs.rowsAffected > 0;
+}
+
+async function purgeSettlement(id) {
+  await init();
+  const rs = await client.execute({
+    sql: 'DELETE FROM settlements WHERE id = ? AND deleted_at IS NOT NULL',
+    args: [id],
+  });
   return rs.rowsAffected > 0;
 }
 
@@ -415,6 +471,65 @@ async function getState() {
   return { members, expenses, settlements };
 }
 
+// Nội dung thùng rác: các khoản chi/thanh toán ĐÃ xoá mềm (deleted_at khác
+// NULL), mới xoá nhất lên đầu. Khoản chi giữ nguyên thông tin chia tiền để
+// hiện đủ ngữ cảnh trong dialog thùng rác (khôi phục là quay lại y nguyên).
+async function getTrash() {
+  await init();
+  const [expRs, shareRs, setRs] = await Promise.all([
+    client.execute(
+      "SELECT id, date, description, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at, deleted_at FROM expenses WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC"
+    ),
+    client.execute('SELECT expense_id, member_id, amount FROM expense_shares'),
+    client.execute(
+      'SELECT id, date, from_id, to_id, amount, status, effective_at, approved_at, deleted_at FROM settlements WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC'
+    ),
+  ]);
+
+  const sharesByExpense = new Map();
+  const shareAmountsByExpense = new Map();
+  for (const row of shareRs.rows) {
+    const list = sharesByExpense.get(row.expense_id) || [];
+    list.push(row.member_id);
+    sharesByExpense.set(row.expense_id, list);
+
+    if (row.amount !== null && row.amount !== undefined) {
+      const map = shareAmountsByExpense.get(row.expense_id) || {};
+      map[row.member_id] = row.amount;
+      shareAmountsByExpense.set(row.expense_id, map);
+    }
+  }
+
+  return {
+    expenses: expRs.rows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      description: r.description,
+      amount: r.amount,
+      payerId: r.payer_id,
+      status: r.status,
+      hasReceipt: !!r.has_receipt,
+      shareMemberIds: sharesByExpense.get(r.id) || [],
+      shareAmounts: shareAmountsByExpense.get(r.id) || null,
+      splitItems: parseSplitItems(r.split_items),
+      effectiveAt: r.effective_at,
+      approvedAt: r.approved_at,
+      deletedAt: r.deleted_at,
+    })),
+    settlements: setRs.rows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      fromId: r.from_id,
+      toId: r.to_id,
+      amount: r.amount,
+      status: r.status,
+      effectiveAt: r.effective_at,
+      approvedAt: r.approved_at,
+      deletedAt: r.deleted_at,
+    })),
+  };
+}
+
 module.exports = {
   newId,
   getMembers,
@@ -430,14 +545,19 @@ module.exports = {
   getExpenseReceipt,
   setExpenseStatus,
   deleteExpense,
+  restoreExpense,
+  purgeExpense,
   getSettlements,
   addSettlement,
   setSettlementStatus,
   correctSettlementTiming,
   correctSettlementAmount,
   deleteSettlement,
+  restoreSettlement,
+  purgeSettlement,
   resetData,
   getState,
+  getTrash,
   closeDb,
   DB_URL,
 };

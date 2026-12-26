@@ -1,4 +1,4 @@
-import type { AppState, DebtExplain, ExpensePayload, SettlementExplain, SettlementPayload } from './types'
+import type { AppState, DebtExplain, ExpensePayload, SettlementExplain, SettlementPayload, TrashState } from './types'
 
 export class ApiError extends Error {}
 
@@ -69,6 +69,13 @@ export const api = {
     request<AppState>(`/api/settlements/${id}/date`, { method: 'PUT', body: JSON.stringify({ date }) }),
   fixSettlementAmount: (id: string) => request<AppState>(`/api/settlements/${id}/fix-amount`, { method: 'PUT' }),
   deleteSettlement: (id: string) => request<AppState>(`/api/settlements/${id}`, { method: 'DELETE' }),
+
+  // ---- Thùng rác (chỉ admin) ----
+  getTrash: () => request<TrashState>('/api/trash'),
+  restoreExpense: (id: string) => request<AppState>(`/api/expenses/${id}/restore`, { method: 'POST' }),
+  restoreSettlement: (id: string) => request<AppState>(`/api/settlements/${id}/restore`, { method: 'POST' }),
+  purgeExpense: (id: string) => request<AppState>(`/api/expenses/${id}/purge`, { method: 'DELETE' }),
+  purgeSettlement: (id: string) => request<AppState>(`/api/settlements/${id}/purge`, { method: 'DELETE' }),
   explainSettlement: (id: string) => request<SettlementExplain>(`/api/settlements/${id}/explain`),
   explainDebt: (fromId: string, toId: string) => request<DebtExplain>(`/api/debts/${fromId}/${toId}/explain`),
 

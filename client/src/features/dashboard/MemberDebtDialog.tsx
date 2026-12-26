@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import type { Debt, Member, Settlement } from '@/lib/types'
 import { DebtDetailView } from './DebtDetailView'
 import { DebtRow } from './DebtRow'
+import { SettleDebtView } from './SettleDebtView'
 
 interface MemberDebtDialogProps {
   member: Member | null
@@ -16,11 +17,12 @@ interface MemberDebtDialogProps {
 
 // Bấm vào 1 người trong "Tổng kết" để xem người đó đang nợ ai và ai đang nợ
 // người đó — gộp thẳng vào đây thay vì tách riêng thành mục "Ai nợ ai". Bấm
-// tiếp vào 1 dòng nợ để xem chi tiết — hiện NGAY TRONG cùng 1 Dialog này
-// (đổi nội dung + nút "←" quay lại), KHÔNG mở thêm 1 Dialog đè lên, để tránh
-// 2 lớp nền tối chồng nhau.
+// tiếp vào 1 dòng nợ để xem chi tiết, hoặc bấm "Đã trả"/"Báo đã trả" để mở màn
+// xác nhận — cả hai đều hiện NGAY TRONG cùng 1 Dialog này (đổi nội dung + nút
+// "←" quay lại), KHÔNG mở thêm Dialog đè lên, để tránh 2 lớp nền tối chồng nhau.
 function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpenChange }: MemberDebtDialogProps) {
   const [detailDebt, setDetailDebt] = React.useState<Debt | null>(null)
+  const [settleDebt, setSettleDebt] = React.useState<Debt | null>(null)
   const memberName = new Map(members.map((m) => [m.id, m.name]))
   const owedByMember = member ? debts.filter((d) => d.fromId === member.id) : []
   const owedToMember = member ? debts.filter((d) => d.toId === member.id) : []
@@ -33,8 +35,16 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
     settlements.some((s) => s.status === 'pending' && s.fromId === d.fromId && s.toId === d.toId)
 
   const handleOpenChange = (open: boolean) => {
-    if (!open) setDetailDebt(null)
+    if (!open) {
+      setDetailDebt(null)
+      setSettleDebt(null)
+    }
     onOpenChange(open)
+  }
+
+  const backToList = () => {
+    setDetailDebt(null)
+    setSettleDebt(null)
   }
 
   return (
@@ -42,7 +52,15 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
       <DialogContent>
         {member &&
           (detailDebt ? (
-            <DebtDetailView debt={detailDebt} memberName={memberName} onBack={() => setDetailDebt(null)} />
+            <DebtDetailView debt={detailDebt} memberName={memberName} onBack={backToList} />
+          ) : settleDebt ? (
+            <SettleDebtView
+              debt={settleDebt}
+              fromName={memberName.get(settleDebt.fromId) ?? '?'}
+              toName={memberName.get(settleDebt.toId) ?? '?'}
+              isAdmin={isAdmin}
+              onBack={backToList}
+            />
           ) : (
             <>
               <DialogHeader className="min-w-0">
@@ -66,6 +84,7 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
                           isAdmin={isAdmin}
                           isPending={isPending(d)}
                           onOpenDetail={() => setDetailDebt(d)}
+                          onRequestSettle={() => setSettleDebt(d)}
                         />
                       ))}
                     </div>
@@ -87,6 +106,7 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
                           isAdmin={isAdmin}
                           isPending={isPending(d)}
                           onOpenDetail={() => setDetailDebt(d)}
+                          onRequestSettle={() => setSettleDebt(d)}
                         />
                       ))}
                     </div>

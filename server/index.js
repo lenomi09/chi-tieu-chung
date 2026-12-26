@@ -13,6 +13,7 @@ const authRoutes = require('./routes/auth');
 const memberRoutes = require('./routes/members');
 const expenseRoutes = require('./routes/expenses');
 const settlementRoutes = require('./routes/settlements');
+const trashRoutes = require('./routes/trash');
 const asyncRoute = require('./middleware/asyncRoute');
 const requireAdmin = require('./middleware/requireAdmin');
 const { buildState } = require('./services/stateService');
@@ -50,6 +51,7 @@ app.use('/api', authRoutes);
 app.use('/api/members', memberRoutes);
 app.use('/api', expenseRoutes);
 app.use('/api', settlementRoutes);
+app.use('/api', trashRoutes);
 
 // ---- Xoá sạch dữ liệu (giữ lại danh sách thành viên, chỉ admin) ----
 

@@ -29,6 +29,8 @@ export interface Expense {
   shareMemberIds: string[]
   shareAmounts: Record<string, number> | null
   splitItems: SplitItemsData | null
+  /** Chỉ có ở dữ liệu thùng rác: thời điểm xoá mềm (null/không có = chưa xoá). */
+  deletedAt?: string | null
 }
 
 export interface Settlement {
@@ -44,6 +46,14 @@ export interface Settlement {
   expectedAmount: number | null
   /** true nếu amount khớp expectedAmount (trong sai số làm tròn), false nếu lệch, null nếu chưa duyệt. */
   matches: boolean | null
+  /** Chỉ có ở dữ liệu thùng rác: thời điểm xoá mềm (null/không có = chưa xoá). */
+  deletedAt?: string | null
+}
+
+/** Nội dung thùng rác — chỉ admin tải được (GET /api/trash). */
+export interface TrashState {
+  expenses: Expense[]
+  settlements: Settlement[]
 }
 
 export interface MemberSummary {

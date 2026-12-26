@@ -143,7 +143,7 @@ function SettlementRowActions({ settlement, isAdmin }: { settlement: Settlement;
         onClick={async () => {
           const ok = await confirm({
             title: 'Xoá thanh toán này?',
-            description: `${formatCurrency(settlement.amount)}. Không thể hoàn tác.`,
+            description: formatCurrency(settlement.amount),
             confirmLabel: 'Xoá',
             destructive: true,
           })
@@ -229,7 +229,6 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
     const ids = Array.from(selectedIds)
     const ok = await confirm({
       title: `Xoá ${ids.length} thanh toán đã chọn?`,
-      description: 'Không thể hoàn tác.',
       confirmLabel: 'Xoá tất cả',
       destructive: true,
     })
@@ -355,9 +354,6 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
             <span className="min-w-0 truncate">thanh toán đã chọn</span>
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
-              Bỏ chọn
-            </Button>
             <Button type="button" variant="destructive" size="sm" loading={bulkDeleting} onClick={handleBulkDelete}>
               {!bulkDeleting && <Trash2 />}
               Xoá đã chọn

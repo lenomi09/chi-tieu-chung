@@ -16,6 +16,7 @@ import { ExpenseForm } from '@/features/expenses/ExpenseForm'
 import { ExpenseTable } from '@/features/expenses/ExpenseTable'
 import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
 import { SettlementTable } from '@/features/settlements/SettlementTable'
+import { TrashDialog } from '@/features/trash/TrashDialog'
 import type { Settlement } from '@/lib/types'
 
 function ThemeToggle() {
@@ -80,6 +81,7 @@ function AppShell() {
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Chi tiêu chung</h1>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ThemeToggle />
+          <TrashDialog />
           <ManageDialog />
           <FeedbackDialog />
           {isAdmin ? <LogoutButton /> : <LoginDialog />}
