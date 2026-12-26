@@ -1,6 +1,7 @@
-import { HandCoins, Moon, Plus, ReceiptText, Sun, Users } from 'lucide-react'
+import { AlertTriangle, HandCoins, Moon, Plus, ReceiptText, Sun, Users } from 'lucide-react'
 import * as React from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -15,6 +16,7 @@ import { ExpenseForm } from '@/features/expenses/ExpenseForm'
 import { ExpenseTable } from '@/features/expenses/ExpenseTable'
 import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
 import { SettlementTable } from '@/features/settlements/SettlementTable'
+import type { Settlement } from '@/lib/types'
 
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme()
@@ -27,6 +29,24 @@ function ThemeToggle() {
     >
       {theme === 'dark' ? <Sun /> : <Moon />}
     </Button>
+  )
+}
+
+function SettlementCardHeader({ settlements }: { settlements: Settlement[] }) {
+  const mismatched = settlements.filter((s) => s.matches === false).length
+  return (
+    <CardHeader className="flex-row items-center justify-between space-y-0">
+      <CardTitle className="flex items-center gap-2">
+        <HandCoins className="size-4 text-primary" aria-hidden="true" />
+        Lịch sử thanh toán
+      </CardTitle>
+      {mismatched > 0 && (
+        <Badge variant="warning" className="gap-1" title="Số khoản thanh toán chưa khớp số nợ thực tế — bấm vào dòng để xem chi tiết">
+          <AlertTriangle className="size-3" aria-hidden="true" />
+          {mismatched} lệch
+        </Badge>
+      )}
+    </CardHeader>
   )
 }
 
@@ -123,12 +143,7 @@ function AppShell() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <HandCoins className="size-4 text-primary" aria-hidden="true" />
-            Lịch sử thanh toán
-          </CardTitle>
-        </CardHeader>
+        <SettlementCardHeader settlements={state.settlements} />
         <CardContent>
           <SettlementTable settlements={state.settlements} members={state.members} isAdmin={isAdmin} />
         </CardContent>

@@ -1,4 +1,4 @@
-import { Check, ImageIcon, Loader2, Pencil, Trash2, X } from 'lucide-react'
+import { Check, ImageIcon, ListChecks, Loader2, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -234,8 +234,20 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/25 p-3">
-        <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/25 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+            Bộ lọc
+          </span>
+          {hasActiveFilter && (
+            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={clearFilters}>
+              <X className="size-3.5" aria-hidden="true" />
+              Xoá bộ lọc
+            </Button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           <Input
             placeholder="Tìm theo mô tả..."
             value={search}
@@ -294,18 +306,18 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
             </SelectContent>
           </Select>
         </div>
-
-        {hasActiveFilter && (
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-            Xoá bộ lọc
-          </Button>
-        )}
       </div>
 
       {isAdmin && selectedIds.size > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 shadow-xs">
-          <span className="text-sm font-medium">Đã chọn {selectedIds.size} khoản chi</span>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 shadow-xs">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">
+              {selectedIds.size}
+            </span>
+            <ListChecks className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 truncate">khoản chi đã chọn</span>
+          </span>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
               Bỏ chọn
             </Button>

@@ -1,6 +1,5 @@
-import { AlertTriangle, Check, Pencil, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, ListChecks, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import * as React from 'react'
-import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -169,6 +168,7 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
   const [fromFilter, setFromFilter] = React.useState('all')
   const [toFilter, setToFilter] = React.useState('all')
   const [statusFilter, setStatusFilter] = React.useState('all')
+  const [matchFilter, setMatchFilter] = React.useState('all')
   const [dateFrom, setDateFrom] = React.useState('')
   const [dateTo, setDateTo] = React.useState('')
   const [page, setPage] = React.useState(1)
@@ -179,19 +179,21 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
   const confirm = useConfirm()
   const memberName = React.useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members])
 
-  const mismatched = React.useMemo(() => settlements.filter((s) => s.matches === false), [settlements])
-
   const filtered = React.useMemo(
     () =>
       settlements.filter((s) => {
         if (fromFilter !== 'all' && s.fromId !== fromFilter) return false
         if (toFilter !== 'all' && s.toId !== toFilter) return false
         if (statusFilter !== 'all' && s.status !== statusFilter) return false
+        // matches: null = không tìm thấy khoản nợ tương ứng (không xếp vào
+        // "khớp" hay "chưa khớp" vì chưa xác định được số nợ thực tế).
+        if (matchFilter === 'mismatch' && s.matches !== false) return false
+        if (matchFilter === 'match' && s.matches !== true) return false
         if (dateFrom && s.date < dateFrom) return false
         if (dateTo && s.date > dateTo) return false
         return true
       }),
-    [settlements, fromFilter, toFilter, statusFilter, dateFrom, dateTo]
+    [settlements, fromFilter, toFilter, statusFilter, matchFilter, dateFrom, dateTo]
   )
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
@@ -200,7 +202,7 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
   React.useEffect(() => {
     setPage(1)
     setSelectedIds(new Set())
-  }, [fromFilter, toFilter, statusFilter, dateFrom, dateTo])
+  }, [fromFilter, toFilter, statusFilter, matchFilter, dateFrom, dateTo])
 
   const toggleSelected = (id: string, checked: boolean) => {
     setSelectedIds((prev) => {
@@ -248,25 +250,37 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
   }
 
   const hasActiveFilter =
-    fromFilter !== 'all' || toFilter !== 'all' || statusFilter !== 'all' || dateFrom !== '' || dateTo !== ''
+    fromFilter !== 'all' ||
+    toFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    matchFilter !== 'all' ||
+    dateFrom !== '' ||
+    dateTo !== ''
   const clearFilters = () => {
     setFromFilter('all')
     setToFilter('all')
     setStatusFilter('all')
+    setMatchFilter('all')
     setDateFrom('')
     setDateTo('')
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {mismatched.length > 0 && (
-        <Alert variant="warning">
-          <AlertTitle>{mismatched.length} khoản thanh toán chưa khớp số nợ — bấm vào để xem chi tiết</AlertTitle>
-        </Alert>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/25 p-3">
-        <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/25 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+            Bộ lọc
+          </span>
+          {hasActiveFilter && (
+            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={clearFilters}>
+              <X className="size-3.5" aria-hidden="true" />
+              Xoá bộ lọc
+            </Button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           <DatePicker
             value={dateFrom}
             onChange={setDateFrom}
@@ -318,19 +332,29 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
               <SelectItem value="rejected">Từ chối</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={matchFilter} onValueChange={setMatchFilter}>
+            <SelectTrigger aria-label="Lọc theo khớp số nợ">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Mọi khoản nợ</SelectItem>
+              <SelectItem value="mismatch">Chưa khớp số nợ</SelectItem>
+              <SelectItem value="match">Khớp đúng số nợ</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-
-        {hasActiveFilter && (
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-            Xoá bộ lọc
-          </Button>
-        )}
       </div>
 
       {isAdmin && selectedIds.size > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 shadow-xs">
-          <span className="text-sm font-medium">Đã chọn {selectedIds.size} thanh toán</span>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 shadow-xs">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">
+              {selectedIds.size}
+            </span>
+            <ListChecks className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 truncate">thanh toán đã chọn</span>
+          </span>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
               Bỏ chọn
             </Button>

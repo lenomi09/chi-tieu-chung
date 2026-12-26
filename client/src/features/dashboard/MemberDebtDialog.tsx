@@ -44,12 +44,12 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
       <DialogContent>
         {member &&
           (detailDebt ? (
-            <div className="flex min-w-0 items-start gap-2">
+            <div className="flex min-w-0 items-start gap-1.5">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="-ml-1 h-7 w-7 shrink-0"
+                className="-ml-2 -mt-0.5 size-8 shrink-0 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
                 aria-label="Quay lại danh sách nợ"
                 onClick={() => setDetailDebt(null)}
               >

@@ -75,7 +75,9 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
         <DialogTitle className="truncate pr-6" title={`${fromName} nợ ${toName}`}>
           {fromName} nợ {toName}
         </DialogTitle>
-        <DialogDescription className="tabular-nums">{formatCurrency(debt.amount)}</DialogDescription>
+        <DialogDescription className="truncate tabular-nums" title={formatCurrency(debt.amount)}>
+          {formatCurrency(debt.amount)}
+        </DialogDescription>
       </div>
 
       {loading ? (
@@ -122,14 +124,16 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
                   hạn khi mở hết, không kéo cả tiêu đề trôi mất theo. */}
               <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
                 {visibleItems.map((item) => (
-                  <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate">{item.description}</p>
+                  <div key={item.expenseId} className="flex items-start justify-between gap-3 px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{item.description}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {formatDate(item.date)} · {memberName.get(item.ower) ?? '?'} chịu phần này
                       </p>
                     </div>
-                    <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.amount)}</span>
+                    <div className="flex shrink-0 flex-col items-end gap-0.5 pl-3">
+                      <span className="font-semibold tabular-nums">{formatCurrency(item.amount)}</span>
+                    </div>
                   </div>
                 ))}
               </div>
