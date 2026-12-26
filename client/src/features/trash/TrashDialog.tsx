@@ -2,7 +2,6 @@ import { ArrowRight, ReceiptText, RotateCcw, Trash2 } from 'lucide-react'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useConfirm } from '@/components/ui/confirm-dialog'
 import {
   Dialog,
   DialogContent,
@@ -17,6 +16,7 @@ import { useAppState } from '@/context/AppStateContext'
 import { api } from '@/lib/api'
 import { formatCurrency } from '@/lib/format'
 import type { TrashState } from '@/lib/types'
+import { PurgeConfirmView } from './PurgeConfirmView'
 
 // "2026-12-27T10:15:30.123Z" -> "27/12/2026 17:15" (giờ máy người dùng).
 function formatDeletedAt(iso: string | null | undefined): string {
@@ -29,6 +29,18 @@ function formatDeletedAt(iso: string | null | undefined): string {
 
 type Tab = 'expenses' | 'settlements'
 
+// Mục tiêu đang chờ xác nhận xoá vĩnh viễn — 1 mục (bấm icon trên dòng) hoặc
+// nhiều mục (thanh hành động gộp). Khi có giá trị, dialog hiện màn xác nhận
+// riêng thay cho danh sách (không mở thêm modal đè lên).
+interface PurgeTarget {
+  kind: Tab
+  ids: string[]
+  title: string
+  subtitle: string
+  amount?: number
+  count: number
+}
+
 // Thùng rác: khoản chi/thanh toán đã xoá mềm — khôi phục hoặc xoá vĩnh viễn.
 // Chỉ admin thấy nút (chỉ admin mới có quyền xoá). Nội dung tải riêng qua
 // GET /api/trash mỗi lần mở dialog (không nằm trong AppState để state chính
@@ -39,13 +51,13 @@ type Tab = 'expenses' | 'settlements'
 // gọi song song các endpoint lẻ sẵn có rồi tải lại, không cần API mới.
 function TrashDialog() {
   const { state, refetch } = useAppState()
-  const confirm = useConfirm()
   const [open, setOpen] = React.useState(false)
   const [tab, setTab] = React.useState<Tab>('expenses')
   const [trash, setTrash] = React.useState<TrashState | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
+  const [purge, setPurge] = React.useState<PurgeTarget | null>(null)
 
   const loadTrash = React.useCallback(async () => {
     setLoading(true)
@@ -117,17 +129,48 @@ function TrashDialog() {
     else runBulk((id) => api.restoreSettlement(id))
   }
 
-  const handleBulkPurge = async () => {
+  // Xoá vĩnh viễn nhiều mục: mở màn xác nhận riêng trong dialog (không dùng
+  // hộp confirm chung nữa) để có nút "←" quay lại danh sách thùng rác.
+  const handleBulkPurge = () => {
     const n = selected.size
-    const ok = await confirm({
-      title: `Xoá vĩnh viễn ${n} mục đã chọn?`,
-      description: 'Không thể hoàn tác.',
-      confirmLabel: 'Xoá vĩnh viễn',
-      destructive: true,
+    if (n === 0) return
+    setPurge({
+      kind: tab,
+      ids: Array.from(selected),
+      title: `Xoá vĩnh viễn ${n} mục?`,
+      subtitle: `${n} mục đã chọn`,
+      count: n,
     })
-    if (!ok) return
-    if (tab === 'expenses') await runBulk((id) => api.purgeExpense(id))
-    else await runBulk((id) => api.purgeSettlement(id))
+  }
+
+  // Xoá vĩnh viễn 1 mục từ icon trên dòng — cùng màn xác nhận riêng.
+  const openPurgeExpense = (e: TrashState['expenses'][number]) => {
+    setPurge({
+      kind: 'expenses',
+      ids: [e.id],
+      title: 'Xoá vĩnh viễn?',
+      subtitle: e.description,
+      amount: e.amount,
+      count: 1,
+    })
+  }
+
+  const openPurgeSettlement = (s: TrashState['settlements'][number]) => {
+    setPurge({
+      kind: 'settlements',
+      ids: [s.id],
+      title: 'Xoá vĩnh viễn?',
+      subtitle: `${memberName.get(s.fromId) ?? '?'} trả cho ${memberName.get(s.toId) ?? '?'}`,
+      amount: s.amount,
+      count: 1,
+    })
+  }
+
+  const confirmPurge = async () => {
+    if (!purge) return
+    const { kind, ids } = purge
+    await runBulkIds(ids, (id) => (kind === 'expenses' ? api.purgeExpense(id) : api.purgeSettlement(id)))
+    setPurge(null)
   }
 
   const tabButton = (value: Tab, label: string, count: number) => (
@@ -174,26 +217,37 @@ function TrashDialog() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Thùng rác" title="Thùng rác">
+        <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Thùng rác" title="Thùng rác">
           <Trash2 />
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <DialogHeader className="min-w-0">
-          <DialogTitle className="flex items-center gap-2">
-            <Trash2 className="size-4 text-muted-foreground" aria-hidden="true" />
-            Thùng rác
-          </DialogTitle>
-          <DialogDescription className="min-w-0 truncate">
-            Khoản đã xoá vẫn còn ở đây — khôi phục được hoặc xoá vĩnh viễn.
-          </DialogDescription>
-        </DialogHeader>
+        {purge ? (
+          <PurgeConfirmView
+            title={purge.title}
+            subtitle={purge.subtitle}
+            amount={purge.amount}
+            count={purge.count}
+            onBack={() => setPurge(null)}
+            onConfirm={confirmPurge}
+          />
+        ) : (
+          <>
+            <DialogHeader className="min-w-0">
+              <DialogTitle className="flex items-center gap-2">
+                <Trash2 className="size-4 text-muted-foreground" aria-hidden="true" />
+                Thùng rác
+              </DialogTitle>
+              <DialogDescription className="min-w-0 truncate">
+                Khoản đã xoá vẫn còn ở đây — khôi phục được hoặc xoá vĩnh viễn.
+              </DialogDescription>
+            </DialogHeader>
 
-        <div className="flex flex-col gap-3">
-          <div role="group" aria-label="Loại dữ liệu" className="flex w-fit gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
-            {tabButton('expenses', 'Khoản chi', expenseCount)}
-            {tabButton('settlements', 'Thanh toán', settlementCount)}
-          </div>
+            <div className="flex flex-col gap-3">
+              <div role="group" aria-label="Loại dữ liệu" className="flex w-fit gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
+                {tabButton('expenses', 'Khoản chi', expenseCount)}
+                {tabButton('settlements', 'Thanh toán', settlementCount)}
+              </div>
 
           {loading ? (
             <div className="flex h-24 items-center justify-center">
@@ -263,21 +317,7 @@ function TrashDialog() {
                           {iconAction('Khôi phục', <RotateCcw className="size-4" />, () => {
                             runBulkIds([e.id], (id) => api.restoreExpense(id))
                           })}
-                          {iconAction(
-                            'Xoá vĩnh viễn',
-                            <Trash2 className="size-4" />,
-                            async () => {
-                              const ok = await confirm({
-                                title: 'Xoá vĩnh viễn khoản chi này?',
-                                description: `"${e.description}" — ${formatCurrency(e.amount)}. Không thể hoàn tác.`,
-                                confirmLabel: 'Xoá vĩnh viễn',
-                                destructive: true,
-                              })
-                              if (!ok) return
-                              runBulkIds([e.id], (id) => api.purgeExpense(id))
-                            },
-                            true
-                          )}
+                          {iconAction('Xoá vĩnh viễn', <Trash2 className="size-4" />, () => openPurgeExpense(e), true)}
                         </div>
                       </div>
                     ))
@@ -302,28 +342,16 @@ function TrashDialog() {
                           {iconAction('Khôi phục', <RotateCcw className="size-4" />, () => {
                             runBulkIds([s.id], (id) => api.restoreSettlement(id))
                           })}
-                          {iconAction(
-                            'Xoá vĩnh viễn',
-                            <Trash2 className="size-4" />,
-                            async () => {
-                              const ok = await confirm({
-                                title: 'Xoá vĩnh viễn thanh toán này?',
-                                description: `${formatCurrency(s.amount)}. Không thể hoàn tác.`,
-                                confirmLabel: 'Xoá vĩnh viễn',
-                                destructive: true,
-                              })
-                              if (!ok) return
-                              runBulkIds([s.id], (id) => api.purgeSettlement(id))
-                            },
-                            true
-                          )}
+                          {iconAction('Xoá vĩnh viễn', <Trash2 className="size-4" />, () => openPurgeSettlement(s), true)}
                         </div>
                       </div>
                     ))}
               </div>
             </>
           )}
-        </div>
+            </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

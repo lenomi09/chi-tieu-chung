@@ -23,8 +23,9 @@ function ThemeToggle() {
   const { theme, toggleTheme } = useTheme()
   return (
     <Button
-      variant="ghost"
+      variant="outline"
       size="icon"
+      className="h-8 w-8"
       onClick={toggleTheme}
       aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
     >
@@ -44,7 +45,8 @@ function SettlementCardHeader({ settlements }: { settlements: Settlement[] }) {
       {mismatched > 0 && (
         <Badge variant="warning" className="gap-1" title="Số khoản thanh toán chưa khớp số nợ thực tế — bấm vào dòng để xem chi tiết">
           <AlertTriangle className="size-3" aria-hidden="true" />
-          {mismatched} lệch
+          <span className="sm:hidden">{mismatched} lệch</span>
+          <span className="hidden sm:inline">{mismatched} khoản lệch số nợ</span>
         </Badge>
       )}
     </CardHeader>

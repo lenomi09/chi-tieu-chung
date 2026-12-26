@@ -135,10 +135,12 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
                   </div>
                 </Alert>
               )}
-              {/* Tiêu đề "X nợ Y" ở trên luôn đứng yên (nằm ngoài khung này) —
-                  chỉ riêng danh sách khoản chi tự cuộn trong chiều cao giới
-                  hạn khi mở hết, không kéo cả tiêu đề trôi mất theo. */}
-              <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
+              {/* Cuộn do vùng cuộn duy nhất của Dialog đảm nhiệm (xem
+                  components/ui/dialog.tsx). Trước đây danh sách này tự cuộn
+                  bằng max-h-[50vh] — trên màn hình thấp, 50vh cộng với tiêu
+                  đề + alert vượt quá max-h-[85vh] của thẻ, sinh ra vùng cuộn
+                  lồng nhau và nội dung lộ ra ngoài khung modal. */}
+              <div className="flex flex-col divide-y rounded-lg border border-border/70 text-sm">
                 {visibleItems.map((item) => (
                   <div key={item.expenseId} className="flex items-start justify-between gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">

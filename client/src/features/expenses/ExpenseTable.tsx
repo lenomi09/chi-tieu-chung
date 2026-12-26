@@ -308,18 +308,34 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
       </div>
 
       {isAdmin && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 shadow-xs">
+        <div className="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 shadow-xs md:flex">
           <span className="flex items-center gap-2 text-sm font-medium">
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">
               {selectedIds.size}
             </span>
             <ListChecks className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="min-w-0 truncate">khoản chi đã chọn</span>
+            <span className="hidden min-w-0 truncate sm:inline">khoản chi đã chọn</span>
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <Button type="button" variant="destructive" size="sm" loading={bulkDeleting} onClick={handleBulkDelete}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedIds(new Set())}
+              aria-label="Bỏ chọn tất cả"
+            >
+              Bỏ chọn
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              loading={bulkDeleting}
+              onClick={handleBulkDelete}
+              aria-label="Xoá đã chọn"
+            >
               {!bulkDeleting && <Trash2 />}
-              Xoá đã chọn
+              <span className="hidden sm:inline">Xoá đã chọn</span>
             </Button>
           </div>
         </div>
@@ -415,6 +431,38 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile: thanh "chọn tất cả" gọn — bảng desktop đã có ô tích ở
+              header bảng (xem thead phía trên), nhưng bảng bị ẩn dưới md nên
+              mobile cần thanh riêng. Tích = chọn hết trang hiện tại, bỏ tích =
+              bỏ chọn hết. Khi đã tích thì nhãn ghi "Đã chọn N" và nút xoá hiện
+              ngay trong thanh này (mobile không dùng thanh đếm số riêng như
+              desktop). */}
+          {isAdmin && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 md:hidden">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Checkbox
+                  checked={pageIdsAllSelected}
+                  onCheckedChange={(v) => toggleSelectAllOnPage(v === true)}
+                  aria-label="Chọn tất cả khoản chi trong trang này"
+                />
+                {pageIdsAllSelected ? `Đã chọn ${selectedIds.size}` : 'Chọn tất cả'}
+              </label>
+              {pageIdsAllSelected && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  loading={bulkDeleting}
+                  onClick={handleBulkDelete}
+                  aria-label="Xoá đã chọn"
+                >
+                  {!bulkDeleting && <Trash2 />}
+                  Xoá
+                </Button>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-2 md:hidden">
             {pageItems.map((e) => (

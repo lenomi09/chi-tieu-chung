@@ -6,3 +6,4 @@ data.json
 data.json.backup-before-sql-migration
 .env
 server.log
+.git-redesign/

@@ -127,7 +127,7 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
                     const remaining = sortedItems.length - visibleItems.length
                     return (
                       <div className="flex flex-col gap-2">
-                        <div className="flex max-h-[50vh] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
+                        <div className="flex flex-col divide-y rounded-lg border border-border/70 text-sm">
                           {visibleItems.map((item) => (
                             <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-2">
                               <div className="min-w-0">

@@ -3,6 +3,14 @@ import animate from 'tailwindcss-animate'
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
+  // Trên thiết bị cảm ứng, trình duyệt giữ trạng thái :hover sau khi chạm cho
+  // tới lần chạm kế tiếp ("hover dính") — vuốt xong nhả tay vẫn còn nền hover.
+  // Cờ này khiến mọi class hover:* chỉ sinh ra trong
+  // @media (hover: hover) and (pointer: fine), tức chỉ máy có chuột thật mới
+  // có hover; điện thoại/máy tính bảng chạm không còn nền dính.
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
