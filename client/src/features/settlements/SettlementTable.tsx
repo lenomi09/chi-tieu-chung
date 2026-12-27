@@ -344,6 +344,10 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
         </div>
       </div>
 
+      {/* Thanh hành động gắn với TỔNG số đã chọn ở mọi trang: chọn hết trang này
+          rồi sang trang khác thì thanh vẫn hiện (vẫn bỏ chọn/xoá được và vẫn
+          đếm đúng tổng), chỉ riêng ô tích "chọn tất cả" là tắt vì trang đang
+          xem chưa được tích hết. */}
       {isAdmin && selectedIds.size > 0 && (
         <div className="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 shadow-xs sm:flex">
           <span className="flex items-center gap-2 text-sm font-medium">
@@ -449,31 +453,47 @@ function SettlementTable({ settlements, members, isAdmin }: SettlementTableProps
           </div>
 
           {/* Mobile: thanh "chọn tất cả" gọn (label desktop ở trên bị ẩn dưới
-              sm). Tích = chọn hết trang hiện tại, bỏ tích = bỏ chọn hết. Khi đã
-              tích thì nhãn ghi "Đã chọn N" và nút xoá hiện ngay trong thanh
-              này (mobile không dùng thanh đếm số riêng như desktop). */}
+              sm). Ô tích = chọn hết trang hiện tại, bỏ tích = bỏ chọn hết. Nhãn
+              "Đã chọn N" và 2 nút hành động hiện khi CÓ mục được chọn ở bất kỳ
+              trang nào (mobile không dùng thanh đếm số riêng như desktop):
+              "Bỏ chọn" để xoá lựa chọn mà không xoá dữ liệu, "Xoá" để xoá hàng
+              loạt. Sang trang khác thì nút vẫn hiện, chỉ ô tích là tắt vì trang
+              đó chưa được tích hết. */}
           {isAdmin && (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 sm:hidden">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+              <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
                 <Checkbox
                   checked={pageIdsAllSelected}
                   onCheckedChange={(v) => toggleSelectAllOnPage(v === true)}
                   aria-label="Chọn tất cả thanh toán trong trang này"
                 />
-                {pageIdsAllSelected ? `Đã chọn ${selectedIds.size}` : 'Chọn tất cả'}
+                <span className="truncate">
+                  {selectedIds.size > 0 ? `Đã chọn ${selectedIds.size}` : 'Chọn tất cả'}
+                </span>
               </label>
-              {pageIdsAllSelected && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  loading={bulkDeleting}
-                  onClick={handleBulkDelete}
-                  aria-label="Xoá đã chọn"
-                >
-                  {!bulkDeleting && <Trash2 />}
-                  Xoá
-                </Button>
+              {selectedIds.size > 0 && (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedIds(new Set())}
+                    aria-label="Bỏ chọn tất cả"
+                  >
+                    Bỏ chọn
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    loading={bulkDeleting}
+                    onClick={handleBulkDelete}
+                    aria-label="Xoá đã chọn"
+                  >
+                    {!bulkDeleting && <Trash2 />}
+                    Xoá
+                  </Button>
+                </div>
               )}
             </div>
           )}

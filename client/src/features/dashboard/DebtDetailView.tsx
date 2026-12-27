@@ -70,12 +70,12 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
   const toName = memberName.get(debt.toId) ?? '?'
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       {/* Nút quay về nằm trong hàng tiêu đề, KHÔNG chiếm chỗ của phần thân —
           nhờ vậy alert + danh sách khoản chi bên dưới trải hết bề ngang với lề
           trái/phải bằng nhau (trước đây nút nằm cạnh cả cột nội dung nên lề
           trái bị đẩy vào sâu hơn lề phải). */}
-      <div className="flex min-w-0 items-start gap-2">
+      <div className="flex min-w-0 shrink-0 items-start gap-2">
         <Button
           type="button"
           variant="ghost"
@@ -97,7 +97,7 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
       </div>
 
       {loading ? (
-        <div className="flex h-24 items-center justify-center text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         </div>
       ) : !explain ? (
@@ -117,13 +117,13 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
           // được tải mà modal chưa kịp cập nhật theo.
           const matches = Math.abs(explain.amount - debt.amount) <= 1
           return (
-            <div className="flex flex-col gap-2">
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
               {matches ? (
-                <Alert variant="success">
+                <Alert variant="success" className="shrink-0">
                   <AlertTitle>Khớp đúng số nợ ({formatCurrency(debt.amount)})</AlertTitle>
                 </Alert>
               ) : (
-                <Alert variant="warning">
+                <Alert variant="warning" className="shrink-0">
                   <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <AlertTitle>Số nợ vừa đổi thành {formatCurrency(explain.amount)}</AlertTitle>
@@ -135,12 +135,11 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
                   </div>
                 </Alert>
               )}
-              {/* Cuộn do vùng cuộn duy nhất của Dialog đảm nhiệm (xem
-                  components/ui/dialog.tsx). Trước đây danh sách này tự cuộn
-                  bằng max-h-[50vh] — trên màn hình thấp, 50vh cộng với tiêu
-                  đề + alert vượt quá max-h-[85vh] của thẻ, sinh ra vùng cuộn
-                  lồng nhau và nội dung lộ ra ngoài khung modal. */}
-              <div className="flex flex-col divide-y rounded-lg border border-border/70 text-sm">
+              {/* Chỉ danh sách khoản chi cuộn — tiêu đề "A nợ B" và ô khớp/lệch
+                  số nợ đứng yên phía trên (scrollBody={false} ở DialogContent
+                  của MemberDebtDialog). Nút "Xem thêm" nằm ngoài vùng cuộn để
+                  luôn bấm được mà không phải cuộn xuống đáy danh sách. */}
+              <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
                 {visibleItems.map((item) => (
                   <div key={item.expenseId} className="flex items-start justify-between gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">
@@ -156,7 +155,7 @@ function DebtDetailView({ debt, memberName, onBack }: DebtDetailViewProps) {
                 ))}
               </div>
               {remaining > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(true)}>
+                <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setExpanded(true)}>
                   Xem thêm {remaining} khoản
                 </Button>
               )}

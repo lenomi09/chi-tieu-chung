@@ -80,8 +80,8 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }
->(({ className, children, hideClose, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean; scrollBody?: boolean }
+>(({ className, children, hideClose, scrollBody = true, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     {/* Content chỉ lo việc định vị (fixed, phủ kín màn hình, căn giữa bằng
@@ -116,9 +116,25 @@ const DialogContent = React.forwardRef<
         {/* Thanh cuộn phải nằm sát mép ngoài của thẻ (div này), không bị thụt
             vào theo khoảng đệm (padding) của nội dung — nên padding đặt ở div
             con bên trong (div nội dung), còn div cuộn ở đây không có padding
-            riêng, chiếm trọn bề ngang của thẻ. */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className={cn('grid min-w-0 grid-cols-1 gap-5 p-5 sm:p-6', className)}>{children}</div>
+            riêng, chiếm trọn bề ngang của thẻ.
+
+            scrollBody={false}: thân dialog KHÔNG cuộn (dùng cho modal chi tiết
+            khoản chi / thanh toán — tiêu đề và phần khớp tiền phải đứng yên).
+            Nội dung thành 1 cột flex cao bằng thẻ; chính dialog tự đặt 1 vùng
+            cuộn riêng cho danh sách (min-h-0 + flex-1 + overflow-y-auto), nên
+            danh sách dài bao nhiêu cũng chỉ cuộn trong khung của nó. */}
+        <div
+          className={cn('min-h-0 flex-1', scrollBody ? 'overflow-y-auto overscroll-contain' : 'flex flex-col')}
+        >
+          <div
+            className={cn(
+              'min-w-0 gap-5 p-5 sm:p-6',
+              scrollBody ? 'grid grid-cols-1' : 'flex min-h-0 flex-1 flex-col',
+              className
+            )}
+          >
+            {children}
+          </div>
         </div>
         {!hideClose && (
           <DialogPrimitive.Close className="absolute right-4 top-4 flex size-7 items-center justify-center rounded-full text-muted-foreground opacity-80 outline-none transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:pointer-events-none">

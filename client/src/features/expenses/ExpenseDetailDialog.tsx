@@ -35,10 +35,10 @@ function ExpenseDetailDialog({ expense, memberName, onOpenChange, onViewReceipt 
 
   return (
     <Dialog open={!!expense} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent scrollBody={false}>
         {expense && (
           <>
-            <DialogHeader className="min-w-0">
+            <DialogHeader className="min-w-0 shrink-0">
               <div className="flex min-w-0 items-start gap-2 pr-6">
                 <DialogTitle className="min-w-0 flex-1 truncate" title={expense.description}>{expense.description}</DialogTitle>
                 <span className="shrink-0">
@@ -48,8 +48,8 @@ function ExpenseDetailDialog({ expense, memberName, onOpenChange, onViewReceipt 
               <DialogDescription>{formatDate(expense.date)}</DialogDescription>
             </DialogHeader>
 
-            <div className="flex min-w-0 flex-col gap-4 text-sm">
-              <div className="grid grid-cols-2 gap-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 text-sm">
+              <div className="grid shrink-0 grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-muted-foreground">Số tiền</p>
                   <p className="font-semibold tabular-nums">{formatCurrency(expense.amount)}</p>
@@ -60,9 +60,11 @@ function ExpenseDetailDialog({ expense, memberName, onOpenChange, onViewReceipt 
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <p className="text-xs text-muted-foreground">Chia cho</p>
-                <div className="flex flex-col divide-y rounded-lg border border-border/70">
+              {/* Chỉ danh sách "Chia cho" cuộn — tiêu đề + số tiền/người trả
+                  đứng yên phía trên (scrollBody={false} ở DialogContent). */}
+              <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+                <p className="shrink-0 text-xs text-muted-foreground">Chia cho</p>
+                <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70">
                   {resolveShares(expense).map(({ memberId, amount }) => (
                     <div key={memberId} className="flex items-center justify-between gap-2 px-3 py-2">
                       <span className="min-w-0 truncate">{memberName.get(memberId) ?? '?'}</span>
@@ -73,7 +75,7 @@ function ExpenseDetailDialog({ expense, memberName, onOpenChange, onViewReceipt 
               </div>
 
               {expense.hasReceipt && (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex shrink-0 flex-col gap-1.5">
                   <p className="text-xs text-muted-foreground">Ảnh bill</p>
                   {receiptSrc ? (
                     <button
@@ -81,7 +83,9 @@ function ExpenseDetailDialog({ expense, memberName, onOpenChange, onViewReceipt 
                       onClick={() => onViewReceipt(receiptSrc)}
                       className="w-fit overflow-hidden rounded-md border border-input outline-none transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring/40"
                     >
-                      <img src={receiptSrc} alt="Ảnh bill — bấm để phóng to" className="block max-h-48 max-w-[200px] object-contain" />
+                      {/* max-h co theo chiều cao màn hình để ảnh bill không
+                          đẩy phần đứng yên vượt quá max-h-[85vh] của thẻ. */}
+                      <img src={receiptSrc} alt="Ảnh bill — bấm để phóng to" className="block max-h-[min(12rem,28vh)] max-w-[200px] object-contain" />
                     </button>
                   ) : (
                     <div className="flex h-24 w-[200px] items-center justify-center rounded-md border border-input text-muted-foreground">

@@ -55,10 +55,10 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
 
   return (
     <Dialog open={!!settlement} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent scrollBody={false}>
         {settlement && (
           <>
-            <DialogHeader className="min-w-0">
+            <DialogHeader className="min-w-0 shrink-0">
               <DialogTitle className="truncate pr-6" title={`${fromName} trả cho ${toName}`}>
                 {fromName} trả cho {toName}
               </DialogTitle>
@@ -68,13 +68,13 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
             </DialogHeader>
 
             {loading ? (
-              <div className="flex h-24 items-center justify-center text-muted-foreground">
+              <div className="flex flex-1 items-center justify-center text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               </div>
             ) : !explain ? (
               <EmptyState title="Không tải được chi tiết" description="Thử mở lại sau." />
             ) : (
-              <div className="flex min-w-0 flex-col gap-3 text-sm">
+              <div className="flex min-h-0 flex-1 flex-col gap-3 text-sm">
                 {(() => {
                   const expected = explain.debtBeforeAToB > 0 ? explain.debtBeforeAToB : explain.debtBeforeBToA
                   const diff = explain.paidAmount - expected
@@ -92,11 +92,11 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
                     }
                   }
                   return matches ? (
-                    <Alert variant="success">
+                    <Alert variant="success" className="shrink-0">
                       <AlertTitle>Khớp đúng số nợ ({formatCurrency(expected)})</AlertTitle>
                     </Alert>
                   ) : (
-                    <Alert variant="warning">
+                    <Alert variant="warning" className="shrink-0">
                       <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <AlertTitle>
@@ -126,8 +126,12 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
                     const visibleItems = expanded ? sortedItems : sortedItems.slice(0, PREVIEW_COUNT)
                     const remaining = sortedItems.length - visibleItems.length
                     return (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex flex-col divide-y rounded-lg border border-border/70 text-sm">
+                      // Chỉ danh sách khoản chi cuộn — tiêu đề "A trả cho B" và
+                      // ô khớp/lệch số nợ đứng yên phía trên (scrollBody={false}
+                      // ở DialogContent). Nút "Xem thêm" nằm ngoài vùng cuộn để
+                      // luôn bấm được mà không phải cuộn xuống đáy danh sách.
+                      <div className="flex min-h-0 flex-1 flex-col gap-2">
+                        <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain rounded-lg border border-border/70 text-sm">
                           {visibleItems.map((item) => (
                             <div key={item.expenseId} className="flex items-center justify-between gap-2 px-3 py-2">
                               <div className="min-w-0">
@@ -141,7 +145,7 @@ function SettlementDetailDialog({ settlement, memberName, isAdmin, onOpenChange 
                           ))}
                         </div>
                         {remaining > 0 && (
-                          <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(true)}>
+                          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setExpanded(true)}>
                             Xem thêm {remaining} khoản
                           </Button>
                         )}

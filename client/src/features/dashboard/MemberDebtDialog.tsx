@@ -49,7 +49,11 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
 
   return (
     <Dialog open={!!member} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      {/* Màn chi tiết 1 khoản nợ (DebtDetailView) tự quản vùng cuộn riêng cho
+          danh sách khoản chi — tiêu đề "A nợ B" và ô khớp/lệch số nợ phải
+          đứng yên — nên tắt cuộn thân dialog ở riêng màn đó. 2 màn còn lại
+          (danh sách nợ, xác nhận đã trả) vẫn cuộn cả thân như trước. */}
+      <DialogContent scrollBody={!detailDebt}>
         {member &&
           (detailDebt ? (
             <DebtDetailView debt={detailDebt} memberName={memberName} onBack={backToList} />

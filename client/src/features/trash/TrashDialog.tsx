@@ -239,7 +239,8 @@ function TrashDialog() {
                 Thùng rác
               </DialogTitle>
               <DialogDescription className="min-w-0 truncate">
-                Khoản đã xoá vẫn còn ở đây — khôi phục được hoặc xoá vĩnh viễn.
+                <span className="sm:hidden">Khôi phục hoặc xoá vĩnh viễn.</span>
+                <span className="hidden sm:inline">Khoản đã xoá vẫn còn ở đây — khôi phục được hoặc xoá vĩnh viễn.</span>
               </DialogDescription>
             </DialogHeader>
 
