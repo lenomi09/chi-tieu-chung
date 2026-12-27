@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/format'
 import type { Debt } from '@/lib/types'
@@ -41,18 +41,34 @@ function DebtRow({ debt, fromName, toName, isAdmin, isPending, onOpenDetail, onR
         <span className="min-w-0 truncate font-medium">{toName}</span>
       </div>
       <div
-        className="flex shrink-0 flex-wrap items-center justify-end gap-x-2 gap-y-1"
+        className="flex shrink-0 items-center justify-end gap-2"
         onClick={(ev) => ev.stopPropagation()}
       >
         <span className="font-semibold tabular-nums text-destructive">{formatCurrency(debt.amount)}</span>
+        {/* Ô hành động chỉ có icon, cỡ tối thiểu (size-7 = 28px, cùng cỡ nút
+            icon ở Lịch sử thanh toán). Cả 2 trạng thái dùng CÙNG 1 ô vuông nên
+            số tiền thẳng hàng dọc giữa mọi dòng, không cần khung rộng cố định.
+            Nhãn đầy đủ nằm ở aria-label + title (tooltip khi rê chuột). */}
         {isPending ? (
-          <span className="rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 text-[11px] font-medium text-warning">
-            Đang chờ duyệt
+          <span
+            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-warning/30 bg-warning/10 text-warning"
+            role="img"
+            aria-label="Chờ duyệt"
+            title="Chờ duyệt"
+          >
+            <Clock className="size-3.5 shrink-0" aria-hidden="true" />
           </span>
         ) : (
-          <Button type="button" size="sm" variant="outline" onClick={onRequestSettle}>
-            <CheckCircle2 />
-            {isAdmin ? 'Đã trả' : 'Báo đã trả'}
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="size-7"
+            onClick={onRequestSettle}
+            aria-label={isAdmin ? 'Đã trả' : 'Báo đã trả'}
+            title={isAdmin ? 'Đã trả' : 'Báo đã trả'}
+          >
+            <CheckCircle2 className="size-3.5" />
           </Button>
         )}
       </div>

@@ -1,7 +1,8 @@
-import { Check, ImageIcon, ListChecks, Loader2, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, ListChecks, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { ConfirmDetails } from '@/components/ui/confirm-details'
 import { useConfirm } from '@/components/ui/confirm-dialog'
 import {
   Dialog,
@@ -26,8 +27,16 @@ import { ExpenseStatusBadge } from './ExpenseStatusBadge'
 
 const PAGE_SIZE = 10
 
-function ExpenseRowActions({ expense, isAdmin }: { expense: Expense; isAdmin: boolean }) {
-  const { mutate } = useAppState()
+function ExpenseRowActions({
+  expense,
+  isAdmin,
+  memberName,
+}: {
+  expense: Expense
+  isAdmin: boolean
+  memberName: Map<string, string>
+}) {
+  const { mutate, notify } = useAppState()
   const confirm = useConfirm()
   const [editing, setEditing] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
@@ -37,7 +46,9 @@ function ExpenseRowActions({ expense, isAdmin }: { expense: Expense; isAdmin: bo
     try {
       await fn()
     } catch (err) {
-      console.error(err)
+      // Banner đầu trang (cùng khung với mọi lỗi thao tác khác) — trước đây
+      // lỗi duyệt/từ chối/xoá chỉ nằm trong console.
+      notify(err instanceof Error ? err.message : 'Không thực hiện được thao tác')
     } finally {
       setBusy(false)
     }
@@ -83,7 +94,19 @@ function ExpenseRowActions({ expense, isAdmin }: { expense: Expense; isAdmin: bo
         onClick={async () => {
           const ok = await confirm({
             title: 'Xoá khoản chi này?',
-            description: formatCurrency(expense.amount),
+            // Thứ tự dòng khớp ĐÚNG thứ tự cột của bảng khoản chi từ trái sang
+            // phải (Ngày · Mô tả · Người trả · Số tiền) — nhìn modal rồi nhìn
+            // lại bảng không phải đảo mắt tìm thông tin.
+            content: (
+              <ConfirmDetails
+                items={[
+                  { label: 'Ngày', value: formatDate(expense.date) },
+                  { label: 'Mô tả', value: expense.description },
+                  { label: 'Người trả', value: memberName.get(expense.payerId) ?? '?' },
+                  { label: 'Số tiền', value: formatCurrency(expense.amount) },
+                ]}
+              />
+            ),
             confirmLabel: 'Xoá',
             destructive: true,
           })
@@ -95,7 +118,8 @@ function ExpenseRowActions({ expense, isAdmin }: { expense: Expense; isAdmin: bo
       </Button>
 
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        {/* hideClose: cùng form với "Thêm khoản chi" — đáy đã có "Huỷ". */}
+        <DialogContent className="sm:max-w-3xl" hideClose onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>Sửa khoản chi</DialogTitle>
           </DialogHeader>
@@ -109,7 +133,15 @@ function ExpenseRowActions({ expense, isAdmin }: { expense: Expense; isAdmin: bo
 // Tách riêng để lấy danh sách members từ context state thay vì phải truyền qua nhiều lớp props.
 function EditExpenseFormBridge({ expense, onDone }: { expense: Expense; onDone: () => void }) {
   const { state } = useAppState()
-  return <ExpenseForm members={state?.members ?? []} expense={expense} mode="admin" onDone={onDone} />
+  return (
+    <ExpenseForm
+      members={state?.members ?? []}
+      expense={expense}
+      mode="admin"
+      onDone={onDone}
+      onCancel={onDone}
+    />
+  )
 }
 
 interface ExpenseTableProps {
@@ -125,29 +157,23 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
   const [statusFilter, setStatusFilter] = React.useState('all')
   const [dateFrom, setDateFrom] = React.useState('')
   const [dateTo, setDateTo] = React.useState('')
+  // Mobile: bộ lọc mặc định THU GỌN — 6 control xếp dọc chiếm 345px (42% màn
+  // hình 814px), đẩy danh sách khoản chi xuống dưới gần 1 màn. Từ sm trở lên
+  // luôn mở vì có đủ chỗ (3 cột).
+  const [filtersOpen, setFiltersOpen] = React.useState(false)
   const [page, setPage] = React.useState(1)
   const [billSrc, setBillSrc] = React.useState<string | null>(null)
-  const [billLoadingId, setBillLoadingId] = React.useState<string | null>(null)
   const [detailExpense, setDetailExpense] = React.useState<Expense | null>(null)
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = React.useState(false)
-  const { refetch } = useAppState()
+  const { refetch, notify } = useAppState()
   const confirm = useConfirm()
 
   const memberName = React.useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members])
 
-  // Ảnh bill tải riêng theo yêu cầu (không còn kèm sẵn trong state — xem
-  // client/src/lib/types.ts). billLoadingId chỉ để hiện spinner đúng nút
-  // đang tải, không chặn các nút khác.
-  const openBill = async (expenseId: string) => {
-    setBillLoadingId(expenseId)
-    try {
-      const { receipt } = await api.getExpenseReceipt(expenseId)
-      setBillSrc(receipt)
-    } finally {
-      setBillLoadingId(null)
-    }
-  }
+  // Ảnh bill KHÔNG còn nút xem nhanh ngoài danh sách — chỉ xem trong modal chi
+  // tiết (ExpenseDetailDialog tự tải bill và gọi onViewReceipt để phóng to).
+  // billSrc ở đây chỉ để mở BillViewerDialog khi modal yêu cầu phóng to.
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -207,6 +233,16 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
     setDateFrom('')
     setDateTo('')
   }
+  // Số bộ lọc đang bật — hiện thành badge cạnh nhãn "Bộ lọc" để khi thu gọn
+  // trên mobile vẫn biết đang lọc mấy điều kiện mà không cần mở ra xem.
+  const activeFilterCount = [
+    search.trim() !== '',
+    payerFilter !== 'all',
+    shareFilter !== 'all',
+    statusFilter !== 'all',
+    dateFrom !== '',
+    dateTo !== '',
+  ].filter(Boolean).length
 
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds)
@@ -224,7 +260,7 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
       await refetch()
       setSelectedIds(new Set())
     } catch (err) {
-      console.error(err)
+      notify(err instanceof Error ? err.message : 'Không xoá được khoản chi đã chọn')
       await refetch()
     } finally {
       setBulkDeleting(false)
@@ -233,79 +269,152 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/25 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+      <div
+        className={cn(
+          'flex flex-col rounded-xl border border-border/60 bg-muted/25',
+          // Padding KHÔNG đổi theo trạng thái: nếu đổi (p-2 <-> p-3) thì chữ
+          // "Bộ lọc" bị dịch 4px mỗi lần bấm. Khoảng cách header -> panel dồn
+          // vào pt của grid bên trong (bị clip khi thu gọn) nên header đứng yên.
+          // Padding NGANG px-3 (12px) phải bằng các box bên dưới (thanh chọn
+          // nhiều px-3, từng dòng p-3) để nội dung thẳng hàng dọc theo mép trái;
+          // trước đây để p-2 (8px) nên lệch 4px. Padding DỌC giữ py-2 (8px) để
+          // khối thu gọn vẫn thấp.
+          'gap-0 px-3 py-2 sm:gap-3 sm:p-3'
+        )}
+      >
+        {/* Bấm vào CẢ thanh "Bộ lọc" để mở/thu gọn, không chỉ nút mũi tên —
+            thanh này là vùng chạm cao 40px trên mobile. Nút "Xoá bộ lọc" bên
+            trong chặn bong bóng để bấm nó không bị hiểu là bấm thanh.
+            Không dùng lề âm nữa: để nội dung header trùng đúng mép padding của
+            khối, thẳng hàng với nội dung các box bên dưới. */}
+        <div
+          className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg transition-colors hover:bg-accent/40 sm:min-h-0 sm:cursor-default sm:hover:bg-transparent"
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          <span className="eyebrow flex items-center gap-1.5">
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
             Bộ lọc
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">
+                {activeFilterCount}
+              </span>
+            )}
           </span>
-          {hasActiveFilter && (
-            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={clearFilters}>
-              <X className="size-3.5" aria-hidden="true" />
-              Xoá bộ lọc
+          <div className="flex items-center gap-1">
+            {hasActiveFilter && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs"
+                onClick={(ev) => {
+                  ev.stopPropagation()
+                  clearFilters()
+                }}
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                Xoá bộ lọc
+              </Button>
+            )}
+            {/* Nút thu gọn/mở rộng — chỉ có ở mobile (từ sm trở lên luôn mở). */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 px-0 sm:hidden"
+              onClick={(ev) => {
+                ev.stopPropagation()
+                setFiltersOpen((v) => !v)
+              }}
+              aria-expanded={filtersOpen}
+              aria-controls="expense-filter-panel"
+            >
+              <ChevronDown
+                className={cn('size-4 transition-transform duration-base ease-standard', filtersOpen && 'rotate-180')}
+                aria-hidden="true"
+              />
+              <span className="sr-only">{filtersOpen ? 'Thu gọn bộ lọc' : 'Mở bộ lọc'}</span>
             </Button>
-          )}
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          <Input
-            placeholder="Tìm theo mô tả..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Tìm khoản chi theo mô tả"
-          />
-          <DatePicker
-            value={dateFrom}
-            onChange={setDateFrom}
-            placeholder="Từ ngày"
-            aria-label="Từ ngày"
-            disabled={dateTo ? (d) => dateToIso(d) > dateTo : undefined}
-          />
-          <DatePicker
-            value={dateTo}
-            onChange={setDateTo}
-            placeholder="Đến ngày"
-            aria-label="Đến ngày"
-            disabled={dateFrom ? (d) => dateToIso(d) < dateFrom : undefined}
-          />
-          <Select value={payerFilter} onValueChange={setPayerFilter}>
-            <SelectTrigger aria-label="Lọc theo người trả">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả người trả</SelectItem>
-              {members.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={shareFilter} onValueChange={setShareFilter}>
-            <SelectTrigger aria-label="Lọc theo người được chia">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả người được chia</SelectItem>
-              {members.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger aria-label="Lọc theo trạng thái">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-              <SelectItem value="approved">Đã duyệt</SelectItem>
-              <SelectItem value="pending">Chờ duyệt</SelectItem>
-              <SelectItem value="rejected">Từ chối</SelectItem>
-            </SelectContent>
-          </Select>
+        {/* Animation mở/thu gọn bằng grid-template-rows 0fr -> 1fr: chiều cao
+            nội dung đo tự động nên không cần max-height cứng (tránh hiệu ứng
+            "nhảy" khi max-height lớn hơn nội dung thật). Từ sm trở lên luôn mở
+            nên không cần animate — panel bị ép grid-rows-[1fr].
+            Mobile: 2 cột để "Từ ngày"/"Đến ngày" và các select ngắn nằm cạnh
+            nhau thay vì mỗi cái 1 hàng 40px. */}
+        <div
+          id="expense-filter-panel"
+          className={cn(
+            'grid transition-[grid-template-rows] duration-base ease-standard',
+            filtersOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] sm:grid-rows-[1fr]'
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="grid grid-cols-2 gap-2.5 pt-3 sm:pt-0 lg:grid-cols-3">
+              <Input
+                className="col-span-2 lg:col-span-1"
+                placeholder="Tìm theo mô tả..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Tìm khoản chi theo mô tả"
+              />
+              <DatePicker
+                value={dateFrom}
+                onChange={setDateFrom}
+                placeholder="Từ ngày"
+                aria-label="Từ ngày"
+                disabled={dateTo ? (d) => dateToIso(d) > dateTo : undefined}
+              />
+              <DatePicker
+                value={dateTo}
+                onChange={setDateTo}
+                placeholder="Đến ngày"
+                aria-label="Đến ngày"
+                disabled={dateFrom ? (d) => dateToIso(d) < dateFrom : undefined}
+              />
+              <Select value={payerFilter} onValueChange={setPayerFilter}>
+                <SelectTrigger aria-label="Lọc theo người trả">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả người trả</SelectItem>
+                  {members.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={shareFilter} onValueChange={setShareFilter}>
+                <SelectTrigger aria-label="Lọc theo người được chia">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả người được chia</SelectItem>
+                  {members.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="col-span-2 lg:col-span-1" aria-label="Lọc theo trạng thái">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="approved">Đã duyệt</SelectItem>
+                  <SelectItem value="pending">Chờ duyệt</SelectItem>
+                  <SelectItem value="rejected">Từ chối</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </div>
       </div>
+
 
       {/* Thanh hành động gắn với TỔNG số đã chọn ở mọi trang: chọn hết trang này
           rồi sang trang khác thì thanh vẫn hiện (vẫn bỏ chọn/xoá được và vẫn
@@ -351,7 +460,7 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
         <>
           <div className="hidden overflow-x-auto rounded-xl border border-border/80 md:block">
             <table className="w-full text-sm">
-              <thead className="bg-muted/60 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <thead className="eyebrow bg-muted/60 text-left">
                 <tr>
                   {isAdmin && (
                     <th className="px-3 py-2">
@@ -363,12 +472,18 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
                     </th>
                   )}
                   <th className="px-3 py-2 font-medium">Ngày</th>
-                  <th className="px-3 py-2 font-medium">Mô tả</th>
-                  <th className="px-3 py-2 text-right font-medium">Số tiền</th>
-                  <th className="px-3 py-2 font-medium">Người trả</th>
-                  <th className="px-3 py-2 font-medium">Trạng thái</th>
-                  <th className="px-3 py-2 font-medium" />
-                  <th className="px-3 py-2 text-right font-medium">Thao tác</th>
+                  {/* Dàn đều: Mô tả KHÔNG còn nhận hết phần dư (w-full) — mô tả
+                      giờ tối đa 60 ký tự nên không cần 50% bề ngang như trước.
+                      Chia theo % để mọi cột có khoảng thở đều nhau; Mô tả vẫn
+                      rộng nhất (28%) vì là cột nội dung chính. */}
+                  <th className="w-[28%] px-3 py-2 font-medium">Mô tả</th>
+                  <th className="w-[14%] px-3 py-2 font-medium">Người trả</th>
+                  <th className="w-[14%] px-3 py-2 text-right font-medium">Số tiền</th>
+                  <th className="w-[14%] px-3 py-2 text-right font-medium">Trạng thái</th>
+                  {/* Cột "Thao tác" chỉ có nghĩa với admin — người xem thường
+                      (đã đăng xuất) không có nút nào để bấm, nên bỏ hẳn cột
+                      thay vì để 1 cột rộng 127px trống trơn ở mép phải. */}
+                  {isAdmin && <th className="px-3 py-2 text-right font-medium">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -403,33 +518,19 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
                       </td>
                     )}
                     <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{formatDate(e.date)}</td>
-                    <td className="px-3 py-2"><div className="max-w-[240px] truncate">{e.description}</div></td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatCurrency(e.amount)}</td>
-                    <td className="px-3 py-2"><div className="max-w-[160px] truncate">{memberName.get(e.payerId) ?? '?'}</div></td>
-                    <td className="whitespace-nowrap px-3 py-2">
+                    <td className="w-[28%] px-3 py-2">
+                      <div className="truncate">{e.description}</div>
+                    </td>
+                    <td className="w-[14%] px-3 py-2"><div className="max-w-[160px] truncate">{memberName.get(e.payerId) ?? '?'}</div></td>
+                    <td className="w-[14%] whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatCurrency(e.amount)}</td>
+                    <td className="w-[14%] whitespace-nowrap px-3 py-2 text-right">
                       <ExpenseStatusBadge status={e.status} />
                     </td>
-                    <td className="px-3 py-2" onClick={(ev) => ev.stopPropagation()}>
-                      {e.hasReceipt && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7"
-                          aria-label="Xem ảnh bill"
-                          disabled={billLoadingId === e.id}
-                          onClick={() => openBill(e.id)}
-                        >
-                          {billLoadingId === e.id ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                          ) : (
-                            <ImageIcon className="size-3.5" />
-                          )}
-                        </Button>
-                      )}
-                    </td>
-                    <td className="px-3 py-2" onClick={(ev) => ev.stopPropagation()}>
-                      <ExpenseRowActions expense={e} isAdmin={isAdmin} />
-                    </td>
+                    {isAdmin && (
+                      <td className="px-3 py-2" onClick={(ev) => ev.stopPropagation()}>
+                        <ExpenseRowActions expense={e} isAdmin={isAdmin} memberName={memberName} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -522,29 +623,8 @@ function ExpenseTable({ expenses, members, isAdmin }: ExpenseTableProps) {
                   <span className={cn('shrink-0 font-medium tabular-nums')}>{formatCurrency(e.amount)}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ExpenseStatusBadge status={e.status} />
-                    {e.hasReceipt && (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        aria-label="Xem ảnh bill"
-                        disabled={billLoadingId === e.id}
-                        onClick={(ev) => {
-                          ev.stopPropagation()
-                          openBill(e.id)
-                        }}
-                      >
-                        {billLoadingId === e.id ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <ImageIcon className="size-3.5" />
-                        )}
-                      </Button>
-                    )}
-                  </div>
-                  <ExpenseRowActions expense={e} isAdmin={isAdmin} />
+                  <ExpenseStatusBadge status={e.status} />
+                  <ExpenseRowActions expense={e} isAdmin={isAdmin} memberName={memberName} />
                 </div>
               </div>
             ))}

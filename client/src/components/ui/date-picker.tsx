@@ -13,9 +13,28 @@ interface DatePickerProps {
   'aria-label': string
   disabled?: (date: Date) => boolean
   className?: string
+  /** Ẩn icon lịch trong nút — ô Ngày ở form thêm khoản chi chỉ cần chữ. */
+  hideIcon?: boolean
+  /** Có nút xoá nhanh (mặc định có) — tắt khi ngày là bắt buộc, xoá chỉ gây lỗi. */
+  clearable?: boolean
+  /** id cho nút để Label/FormField trỏ đúng. */
+  id?: string
+  /** Đang lỗi (bắt buộc mà bỏ trống) — viền đỏ như Input. */
+  invalid?: boolean
 }
 
-function DatePicker({ value, onChange, placeholder, disabled, className, ...aria }: DatePickerProps) {
+function DatePicker({
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  className,
+  hideIcon = false,
+  clearable = true,
+  id,
+  invalid = false,
+  ...aria
+}: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
   const selected = value ? isoToDate(value) : undefined
 
@@ -25,16 +44,20 @@ function DatePicker({ value, onChange, placeholder, disabled, className, ...aria
         <Button
           type="button"
           variant="outline"
+          id={id}
           aria-label={aria['aria-label']}
+          aria-invalid={invalid || undefined}
           className={cn(
             'h-10 w-full min-w-0 justify-start gap-2 px-3 font-normal',
-            !value && 'text-muted-foreground',
+            // Chữ gợi ý nhỏ hơn chữ đã chọn, cùng cỡ với placeholder của Input.
+            !value && 'text-[13px] text-muted-foreground sm:text-xs',
+            invalid && 'border-destructive ring-2 ring-destructive/25',
             className
           )}
         >
-          <CalendarIcon className="size-4 shrink-0 opacity-70" />
+          {!hideIcon && <CalendarIcon className="size-4 shrink-0 opacity-70" />}
           <span className="min-w-0 truncate">{value ? formatDate(value) : placeholder}</span>
-          {value && (
+          {clearable && value && (
             <span
               role="button"
               tabIndex={0}

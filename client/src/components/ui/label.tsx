@@ -8,10 +8,10 @@ const Label = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <LabelPrimitive.Root
     ref={ref}
-    className={cn(
-      'text-xs font-semibold uppercase leading-4 tracking-[0.06em] text-muted-foreground select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
-      className
-    )}
+    // Cấp chữ phân cấp thấp nhất — dùng class .eyebrow (xem index.css) để mọi
+    // nhãn field / tiêu đề mục / header bảng trong app cùng 1 cỡ 11px, viết
+    // hoa, giãn chữ 0.06em.
+    className={cn('eyebrow select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70', className)}
     {...props}
   />
 ))

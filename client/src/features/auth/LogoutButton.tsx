@@ -5,7 +5,7 @@ import { useAppState } from '@/context/AppStateContext'
 import { api } from '@/lib/api'
 
 function LogoutButton() {
-  const { refetch } = useAppState()
+  const { refetch, notify } = useAppState()
   const [loading, setLoading] = React.useState(false)
 
   const handleLogout = async () => {
@@ -14,7 +14,7 @@ function LogoutButton() {
       await api.logout()
       await refetch()
     } catch (err) {
-      console.error(err)
+      notify(err instanceof Error ? err.message : 'Không đăng xuất được')
     } finally {
       setLoading(false)
     }

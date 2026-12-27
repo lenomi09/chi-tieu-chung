@@ -1,10 +1,11 @@
-import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import * as React from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { ConfirmDetails } from '@/components/ui/confirm-details'
+import { DialogSubView } from '@/components/ui/dialog-subview'
 import { useAppState } from '@/context/AppStateContext'
-import { api } from '@/lib/api'
-import { formatCurrency, todayIso } from '@/lib/format'
+import { api, ApiError } from '@/lib/api'
+import { formatCurrency, formatDate, todayIso } from '@/lib/format'
 import type { Debt } from '@/lib/types'
 
 interface SettleDebtViewProps {
@@ -23,6 +24,9 @@ interface SettleDebtViewProps {
 function SettleDebtView({ debt, fromName, toName, isAdmin, onBack }: SettleDebtViewProps) {
   const { mutate } = useAppState()
   const [busy, setBusy] = React.useState(false)
+  // Lỗi hiện NGAY trong màn con (cùng khung với MemberDeleteView) — trước đây
+  // chỉ console.error nên bấm "Đồng ý" thất bại mà màn hình không phản ứng gì.
+  const [error, setError] = React.useState<string | null>(null)
   // Chặn bấm xác nhận 2 lần liên tiếp (đồng bộ, trước khi React render lại) —
   // tránh tạo 2 yêu cầu ghi nhận trùng cho cùng 1 khoản nợ.
   const submittingRef = React.useRef(false)
@@ -31,6 +35,7 @@ function SettleDebtView({ debt, fromName, toName, isAdmin, onBack }: SettleDebtV
     if (submittingRef.current) return
     submittingRef.current = true
     setBusy(true)
+    setError(null)
     try {
       const payload = { date: todayIso(), fromId: debt.fromId, toId: debt.toId, amount: debt.amount }
       if (isAdmin) {
@@ -40,7 +45,7 @@ function SettleDebtView({ debt, fromName, toName, isAdmin, onBack }: SettleDebtV
       }
       onBack()
     } catch (err) {
-      console.error(err)
+      setError(err instanceof ApiError ? err.message : 'Không ghi nhận được thanh toán')
     } finally {
       submittingRef.current = false
       setBusy(false)
@@ -48,51 +53,44 @@ function SettleDebtView({ debt, fromName, toName, isAdmin, onBack }: SettleDebtV
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      {/* Nút quay về nằm trong hàng tiêu đề — cùng bố cục với DebtDetailView. */}
-      <div className="flex min-w-0 items-start gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="-ml-1 -mt-0.5 size-8 shrink-0 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label="Quay lại danh sách nợ"
-          onClick={onBack}
-          disabled={busy}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <DialogTitle className="truncate pr-6" title={isAdmin ? 'Ghi nhận đã trả nợ?' : 'Báo đã trả nợ?'}>
-            {isAdmin ? 'Ghi nhận đã trả nợ?' : 'Báo đã trả nợ?'}
-          </DialogTitle>
-          <DialogDescription className="min-w-0 truncate" title={`${fromName} trả cho ${toName}`}>
-            {fromName} trả cho {toName}
-          </DialogDescription>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-muted/25 p-4">
-        <span className="flex size-10 items-center justify-center rounded-full bg-success/10">
-          <CheckCircle2 className="size-5 text-success" aria-hidden="true" />
-        </span>
-        <p className="text-2xl font-semibold tabular-nums tracking-tight">{formatCurrency(debt.amount)}</p>
-        <p className="text-xs text-muted-foreground">
-          {isAdmin
-            ? 'Số dư sẽ được cập nhật ngay sau khi ghi nhận.'
-            : 'Yêu cầu sẽ chờ admin duyệt trước khi tính vào số dư.'}
-        </p>
-      </div>
-
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onBack} disabled={busy}>
-          Huỷ
-        </Button>
-        <Button type="button" loading={busy} onClick={handleConfirm}>
-          Đồng ý
-        </Button>
-      </div>
-    </div>
+    <DialogSubView
+      title={isAdmin ? 'Ghi nhận đã trả nợ?' : 'Báo đã trả nợ?'}
+      backLabel="Quay lại danh sách nợ"
+      onBack={onBack}
+      busy={busy}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onBack} disabled={busy}>
+            Huỷ
+          </Button>
+          <Button type="button" loading={busy} onClick={handleConfirm}>
+            Đồng ý
+          </Button>
+        </>
+      }
+    >
+      {/* Cùng format với các modal xác nhận khác: danh sách nhãn — giá trị,
+          theo thứ tự của bảng thanh toán (Ngày · Người trả · Người nhận ·
+          Số tiền) — trước đây chỉ có 1 con số to giữa màn, thiếu ngữ cảnh. */}
+      <ConfirmDetails
+        items={[
+          { label: 'Ngày', value: formatDate(todayIso()) },
+          { label: 'Người trả', value: fromName },
+          { label: 'Người nhận', value: toName },
+          { label: 'Số tiền', value: formatCurrency(debt.amount) },
+        ]}
+      />
+      <p className="text-xs text-muted-foreground">
+        {isAdmin
+          ? 'Số dư sẽ được cập nhật ngay sau khi ghi nhận.'
+          : 'Yêu cầu sẽ chờ admin duyệt trước khi tính vào số dư.'}
+      </p>
+      {error && (
+        <Alert variant="destructive" size="sm">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+    </DialogSubView>
   )
 }
 

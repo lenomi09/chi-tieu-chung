@@ -12,6 +12,11 @@ import {
 interface ConfirmOptions {
   title: string
   description?: string
+  /**
+   * Nội dung chi tiết tuỳ biến (vd danh sách Ngày / Người trả / Người nhận).
+   * Dùng ConfirmDetails cho đồng bộ typography với phần còn lại của app.
+   */
+  content?: React.ReactNode
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
@@ -56,11 +61,16 @@ function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog open={state.open} onOpenChange={handleOpenChange}>
-        <DialogContent>
+        {/* hideClose: hộp xác nhận đã có nút "Huỷ" ngay cạnh nút hành động —
+            thêm nút X nữa là lối thoát thứ hai cùng nghĩa, lại nằm sát nút
+            nguy hiểm trên mobile nên dễ bấm nhầm. Esc và bấm nền tối vẫn đóng
+            được (DialogPrimitive lo sẵn). */}
+        <DialogContent hideClose>
           <DialogHeader>
             <DialogTitle>{state.title}</DialogTitle>
             {state.description && <DialogDescription>{state.description}</DialogDescription>}
           </DialogHeader>
+          {state.content}
           <DialogFooter>
             <Button variant="outline" onClick={handleCancel}>
               {state.cancelLabel ?? 'Huỷ'}

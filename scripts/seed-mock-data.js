@@ -216,11 +216,26 @@ const ITEM_NAMES = [
   'Cơm rang',
 ];
 
-// Mô tả rất dài — để test cắt chữ "…" + tooltip ở bảng/dialog chi tiết.
-const LONG_DESCRIPTIONS = [
-  'Tiền điện nước tháng 12 phòng trọ số nhà 15 ngõ 32 đường Nguyễn Trãi, phường Thanh Xuân Trung, quận Thanh Xuân, Hà Nội — gồm tiền điện, tiền nước, tiền vệ sinh và tiền dịch vụ chung của cả khu trọ',
-  'Tiền ăn tối liên hoan cuối năm của cả nhóm tại quán bia hơi Hà Nội góc phố Tạ Hiện, gồm lẩu thái, nướng, bia và tráng miệng, chia đều cho tất cả mọi người tham gia buổi liên hoan hôm đó',
-  'Mua đồ dùng chung cho phòng khách: nồi cơm điện, bộ bát đĩa, chảo chống dính, thớt và một số gia vị cơ bản phục vụ nấu ăn tập thể của cả nhóm trong tháng này',
+// Ghi chú mẫu: 1 cái rất dài (~1000 ký tự) để thử vùng cuộn trong modal chi
+// tiết, vài cái ngắn cho thực tế. Gắn theo chỉ số khoản chi sinh từ mẫu.
+const LONG_NOTE =
+  'Buổi liên hoan cuối năm của cả nhóm, tổ chức tại quán quen ở phố Tạ Hiện. ' +
+  'Thành phần tham gia gồm toàn bộ thành viên trong nhóm, không ai vắng. ' +
+  'Chi phí gồm: lẩu thái 2 nồi, đồ nướng theo set, bia hơi tính theo ca, ' +
+  'nước ngọt cho người không uống bia, và tráng miệng. ' +
+  'Cách chia: chia đều cho tất cả thành viên vì ai cũng tham gia và dùng chung. ' +
+  'Lưu ý: bạn Khánh đến muộn 30 phút nhưng vẫn tính đủ phần vì đã đặt suất từ trước. ' +
+  'Tiền tip cho nhân viên phục vụ đã được cộng vào hoá đơn chung. ' +
+  'Hoá đơn gốc do bạn Dũng giữ, ảnh bill đã chụp và lưu kèm khoản chi này. ' +
+  'Nếu sau này cần đối chiếu với quán thì liên hệ số điện thoại trên hoá đơn. ' +
+  'Khoản này đã được cả nhóm xác nhận lại trong nhóm chat trước khi ghi vào sổ chung, ' +
+  'nên không cần duyệt lại lần nữa. Mọi thắc mắc về cách chia xin nhắn trực tiếp cho admin.';
+
+const SHORT_NOTES = [
+  'Chia đều cho cả nhóm.',
+  'Bạn An ứng trước, mọi người chuyển lại sau.',
+  'Đã gồm tiền tip.',
+  'Mua ở siêu thị gần nhà, có hoá đơn.',
 ];
 
 function buildItemsSplit(amount, participants) {
@@ -281,6 +296,7 @@ function buildExpense(template, date) {
     id: db.newId(),
     date,
     description: template.desc,
+    note: pick(SHORT_NOTES),
     amount,
     payerId,
     status: 'approved',
@@ -341,27 +357,9 @@ async function main() {
     const expenses = [];
     let date = '2026-09-05';
 
-    // 3 mô tả rất dài, rải đều 3 tháng.
-    const longDates = ['2026-09-18', '2026-11-07', '2026-12-19'];
-    LONG_DESCRIPTIONS.forEach((desc, i) => {
-      const amount = [1250000, 1850000, 2450000][i];
-      const payerId = ALL_IDS[i % ALL_IDS.length];
-      expenses.push({
-        id: db.newId(),
-        date: longDates[i],
-        description: desc,
-        amount,
-        payerId,
-        status: 'approved',
-        shareMemberIds: [...ALL_IDS],
-        shareAmounts: null,
-        receipt: null,
-        splitItems: null,
-        effectiveAt: null,
-      });
-    });
-
     // ~66 khoản chi sinh theo mẫu, ngày tăng dần trong 2026-09-05..2026-12-26.
+    // Mô tả luôn lấy từ TEMPLATES (ngắn, ≤ 60 ký tự) — không còn mô tả dài trong
+    // dữ liệu mẫu, vì giới hạn mô tả đã hạ xuống 60 ký tự.
     for (let i = 0; i < 66; i++) {
       date = addDays(date, randInt(0, 2));
       if (date > '2026-12-26') break;
@@ -378,6 +376,10 @@ async function main() {
     rejectedIdx.forEach((i) => {
       if (expenses[i]) expenses[i].status = 'rejected';
     });
+
+    // 1 khoản chi mang ghi chú RẤT DÀI để thử vùng cuộn trong modal chi tiết.
+    // Ghi chú không phải mô tả nên không bị giới hạn 60 ký tự.
+    if (expenses[2]) expenses[2].note = LONG_NOTE;
 
     // Ảnh bill cho mỗi khoản chi thứ 9 — 3 màu khác nhau cho dễ phân biệt.
     const receiptColors = [
@@ -410,12 +412,13 @@ async function main() {
     for (const e of expenses) {
       statements.push({
         sql: `INSERT INTO expenses
-              (id, date, description, amount, payer_id, status, receipt, split_items, effective_at, approved_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              (id, date, description, note, amount, payer_id, status, receipt, split_items, effective_at, approved_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           e.id,
           e.date,
           e.description,
+          e.note ?? '',
           e.amount,
           e.payerId,
           e.status,

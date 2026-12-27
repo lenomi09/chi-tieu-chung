@@ -1,5 +1,6 @@
 import { ArrowRight, ReceiptText, RotateCcw, Trash2 } from 'lucide-react'
 import * as React from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -11,11 +12,16 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
+import { ErrorState } from '@/components/ui/error-state'
+import { Pagination } from '@/components/ui/pagination'
+import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 import { Spinner } from '@/components/ui/spinner'
 import { useAppState } from '@/context/AppStateContext'
 import { api } from '@/lib/api'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
 import type { TrashState } from '@/lib/types'
+import { cn } from '@/lib/utils'
+import { withViewTransition } from '@/lib/view-transition'
 import { PurgeConfirmView } from './PurgeConfirmView'
 
 // "2026-12-27T10:15:30.123Z" -> "27/12/2026 17:15" (giờ máy người dùng).
@@ -29,6 +35,10 @@ function formatDeletedAt(iso: string | null | undefined): string {
 
 type Tab = 'expenses' | 'settlements'
 
+// Số mục mỗi trang — cùng cỡ với bảng khoản chi/thanh toán (PAGE_SIZE ở
+// ExpenseTable/SettlementTable) để thùng rác dài không kéo modal lê thê.
+const PAGE_SIZE = 10
+
 // Mục tiêu đang chờ xác nhận xoá vĩnh viễn — 1 mục (bấm icon trên dòng) hoặc
 // nhiều mục (thanh hành động gộp). Khi có giá trị, dialog hiện màn xác nhận
 // riêng thay cho danh sách (không mở thêm modal đè lên).
@@ -36,9 +46,8 @@ interface PurgeTarget {
   kind: Tab
   ids: string[]
   title: string
-  subtitle: string
-  amount?: number
-  count: number
+  /** Chi tiết mục sắp xoá — cùng format với các modal xác nhận khác. */
+  items: { label: string; value: React.ReactNode }[]
 }
 
 // Thùng rác: khoản chi/thanh toán đã xoá mềm — khôi phục hoặc xoá vĩnh viễn.
@@ -58,6 +67,10 @@ function TrashDialog() {
   const [busy, setBusy] = React.useState(false)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [purge, setPurge] = React.useState<PurgeTarget | null>(null)
+  const [page, setPage] = React.useState(1)
+  // Lỗi thao tác hàng loạt (khôi phục / xoá) hiện trong dialog — banner đầu
+  // trang nằm SAU lớp phủ modal nên người dùng không thấy.
+  const [bulkError, setBulkError] = React.useState<string | null>(null)
 
   const loadTrash = React.useCallback(async () => {
     setLoading(true)
@@ -74,7 +87,14 @@ function TrashDialog() {
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
     if (next) {
+      // Reset khi MỞ (không phải khi đóng — reset lúc đóng làm nội dung đổi
+      // giữa lúc fade-out nên thấy nháy, đã đo ở ManageDialog).
+      // setPurge(null) là bắt buộc: thiếu nó thì thoát màn "Xoá vĩnh viễn?"
+      // bằng Escape rồi mở lại vẫn thấy đúng màn xác nhận đó (đã đo).
       setSelected(new Set())
+      setPage(1)
+      setPurge(null)
+      setBulkError(null)
       loadTrash()
     }
   }
@@ -85,12 +105,31 @@ function TrashDialog() {
   const expenseCount = trash?.expenses.length ?? 0
   const settlementCount = trash?.settlements.length ?? 0
 
-  const currentIds = tab === 'expenses' ? (trash?.expenses.map((e) => e.id) ?? []) : (trash?.settlements.map((s) => s.id) ?? [])
-  const allSelected = currentIds.length > 0 && currentIds.every((id) => selected.has(id))
+  // Phân trang theo tab đang xem. currentPage kẹp lại theo pageCount để sau khi
+  // khôi phục/xoá vĩnh viễn hết mục của trang cuối, danh sách không bị trống
+  // trơn trong khi vẫn còn mục ở trang trước.
+  const tabItems = tab === 'expenses' ? (trash?.expenses ?? []) : (trash?.settlements ?? [])
+  const pageCount = Math.max(1, Math.ceil(tabItems.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const pageStart = (currentPage - 1) * PAGE_SIZE
+  const pageExpenses = (trash?.expenses ?? []).slice(pageStart, pageStart + PAGE_SIZE)
+  const pageSettlements = (trash?.settlements ?? []).slice(pageStart, pageStart + PAGE_SIZE)
+
+  const currentIds = tabItems.map((item) => item.id)
+  const pageIds = currentIds.slice(pageStart, pageStart + PAGE_SIZE)
+  // "Chọn tất cả" chỉ tích các mục ĐANG THẤY (trang hiện tại) — xoá vĩnh viễn
+  // không hoàn tác được, không nên chọn hộ cả những mục người dùng chưa nhìn
+  // thấy ở trang khác. Mục đã chọn ở trang khác vẫn giữ và vẫn hiện ở nhãn
+  // "Đã chọn N" để khôi phục/xoá hàng loạt được như trước.
+  const allSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id))
 
   const switchTab = (next: Tab) => {
-    setTab(next)
-    setSelected(new Set())
+    withViewTransition(() => {
+      setTab(next)
+      setSelected(new Set())
+      setPage(1)
+      setBulkError(null)
+    })
   }
 
   const toggleOne = (id: string, checked: boolean) => {
@@ -103,19 +142,29 @@ function TrashDialog() {
   }
 
   const toggleAll = (checked: boolean) => {
-    setSelected(checked ? new Set(currentIds) : new Set())
+    setSelected((prev) => {
+      const next = new Set(prev)
+      for (const id of pageIds) {
+        if (checked) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
   }
 
   // Chạy 1 loạt thao tác song song rồi tải lại cả state chính lẫn thùng rác.
   const runBulkIds = async (ids: string[], fn: (id: string) => Promise<unknown>) => {
     if (ids.length === 0) return
     setBusy(true)
+    setBulkError(null)
     try {
       await Promise.all(ids.map((id) => fn(id)))
       await Promise.all([refetch(), loadTrash()])
       setSelected(new Set())
     } catch (err) {
-      console.error(err)
+      // Một mục lỗi (vd đã bị xoá ở tab khác) vẫn tải lại để thấy trạng thái
+      // thật, kèm thông báo — trước đây lỗi chỉ nằm trong console.
+      setBulkError(err instanceof Error ? err.message : 'Không thực hiện được thao tác')
       await Promise.all([refetch(), loadTrash()])
     } finally {
       setBusy(false)
@@ -138,8 +187,10 @@ function TrashDialog() {
       kind: tab,
       ids: Array.from(selected),
       title: `Xoá vĩnh viễn ${n} mục?`,
-      subtitle: `${n} mục đã chọn`,
-      count: n,
+      items: [
+        { label: 'Loại', value: tab === 'expenses' ? 'Khoản chi' : 'Thanh toán' },
+        { label: 'Số mục', value: `${n} mục đã chọn` },
+      ],
     })
   }
 
@@ -149,9 +200,13 @@ function TrashDialog() {
       kind: 'expenses',
       ids: [e.id],
       title: 'Xoá vĩnh viễn?',
-      subtitle: e.description,
-      amount: e.amount,
-      count: 1,
+      // Thứ tự khớp cột bảng khoản chi: Ngày · Mô tả · Người trả · Số tiền.
+      items: [
+        { label: 'Ngày', value: formatDate(e.date) },
+        { label: 'Mô tả', value: e.description },
+        { label: 'Người trả', value: memberName.get(e.payerId) ?? '?' },
+        { label: 'Số tiền', value: formatCurrency(e.amount) },
+      ],
     })
   }
 
@@ -160,9 +215,13 @@ function TrashDialog() {
       kind: 'settlements',
       ids: [s.id],
       title: 'Xoá vĩnh viễn?',
-      subtitle: `${memberName.get(s.fromId) ?? '?'} trả cho ${memberName.get(s.toId) ?? '?'}`,
-      amount: s.amount,
-      count: 1,
+      // Thứ tự khớp cột bảng thanh toán: Ngày · Người trả · Người nhận · Số tiền.
+      items: [
+        { label: 'Ngày', value: formatDate(s.date) },
+        { label: 'Người trả', value: memberName.get(s.fromId) ?? '?' },
+        { label: 'Người nhận', value: memberName.get(s.toId) ?? '?' },
+        { label: 'Số tiền', value: formatCurrency(s.amount) },
+      ],
     })
   }
 
@@ -172,26 +231,6 @@ function TrashDialog() {
     await runBulkIds(ids, (id) => (kind === 'expenses' ? api.purgeExpense(id) : api.purgeSettlement(id)))
     setPurge(null)
   }
-
-  const tabButton = (value: Tab, label: string, count: number) => (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      aria-pressed={tab === value}
-      onClick={() => switchTab(value)}
-      className={
-        tab === value
-          ? 'bg-card font-medium text-foreground shadow-xs hover:bg-card'
-          : 'text-muted-foreground hover:bg-accent'
-      }
-    >
-      {label}
-      <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
-        {count}
-      </span>
-    </Button>
-  )
 
   // Nút hành động chỉ có icon (bỏ chữ) — nhãn đầy đủ nằm ở aria-label/title.
   const iconAction = (
@@ -221,13 +260,20 @@ function TrashDialog() {
           <Trash2 />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl" onOpenAutoFocus={(e) => e.preventDefault()}>
+      {/* vt-body: đổi tab Khoản chi <-> Thanh toán cross-fade thay vì đổi
+          nội dung giật cục. Màn xoá vĩnh viễn dùng bề ngang hẹp mặc định
+          (max-w-lg) cho GIỐNG các màn con ở dialog khác. */}
+      {/* hideClose ở màn xoá vĩnh viễn (đáy đã có "Huỷ"); danh sách thùng rác
+          vẫn giữ X vì là modal chỉ để xem/thao tác, không có nút Huỷ. */}
+      <DialogContent
+        className={cn('vt-body', !purge && 'max-w-2xl')}
+        hideClose={!!purge}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         {purge ? (
           <PurgeConfirmView
             title={purge.title}
-            subtitle={purge.subtitle}
-            amount={purge.amount}
-            count={purge.count}
+            items={purge.items}
             onBack={() => setPurge(null)}
             onConfirm={confirmPurge}
           />
@@ -245,20 +291,30 @@ function TrashDialog() {
             </DialogHeader>
 
             <div className="flex flex-col gap-3">
-              <div role="group" aria-label="Loại dữ liệu" className="flex w-fit gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
-                {tabButton('expenses', 'Khoản chi', expenseCount)}
-                {tabButton('settlements', 'Thanh toán', settlementCount)}
-              </div>
+              <SegmentedTabs
+                label="Loại dữ liệu"
+                value={tab}
+                onValueChange={switchTab}
+                items={[
+                  { value: 'expenses', label: 'Khoản chi', count: expenseCount },
+                  { value: 'settlements', label: 'Thanh toán', count: settlementCount },
+                ]}
+              />
+
+              {bulkError && (
+                <Alert variant="destructive" size="sm">
+                  <AlertDescription>{bulkError}</AlertDescription>
+                </Alert>
+              )}
 
           {loading ? (
             <div className="flex h-24 items-center justify-center">
               <Spinner label="Đang tải thùng rác..." />
             </div>
           ) : !trash ? (
-            <EmptyState
-              icon={Trash2}
+            <ErrorState
               title="Không tải được thùng rác"
-              description="Thử đóng rồi mở lại."
+              description="Kiểm tra kết nối rồi thử lại."
               action={
                 <Button type="button" size="sm" variant="outline" onClick={loadTrash}>
                   Thử lại
@@ -279,7 +335,7 @@ function TrashDialog() {
                   <Checkbox
                     checked={allSelected}
                     onCheckedChange={(v) => toggleAll(v === true)}
-                    aria-label="Chọn tất cả trong tab này"
+                    aria-label="Chọn tất cả trang này"
                   />
                   {selected.size > 0 ? `Đã chọn ${selected.size}` : 'Chọn tất cả'}
                 </label>
@@ -298,7 +354,7 @@ function TrashDialog() {
 
               <div className="flex flex-col divide-y rounded-lg border border-border/70">
                 {tab === 'expenses'
-                  ? trash.expenses.map((e) => (
+                  ? pageExpenses.map((e) => (
                       <div key={e.id} className="flex items-center gap-2.5 px-3 py-2.5">
                         <Checkbox
                           checked={selected.has(e.id)}
@@ -322,7 +378,7 @@ function TrashDialog() {
                         </div>
                       </div>
                     ))
-                  : trash.settlements.map((s) => (
+                  : pageSettlements.map((s) => (
                       <div key={s.id} className="flex items-center gap-2.5 px-3 py-2.5">
                         <Checkbox
                           checked={selected.has(s.id)}
@@ -348,6 +404,8 @@ function TrashDialog() {
                       </div>
                     ))}
               </div>
+
+              <Pagination page={currentPage} pageCount={pageCount} onPageChange={setPage} />
             </>
           )}
             </div>

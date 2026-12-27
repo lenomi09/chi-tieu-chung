@@ -186,7 +186,7 @@ function BillViewerDialog({ src, onOpenChange }: BillViewerDialogProps) {
               alt="Ảnh bill phóng to — cuộn hoặc chụm 2 ngón để zoom, kéo để di chuyển, bấm đúp để reset"
               className={cn(
                 'max-h-full max-w-full select-none object-contain will-change-transform',
-                !isDragging && 'transition-transform duration-200 ease-out'
+                !isDragging && 'transition-transform duration-base ease-standard'
               )}
               style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
               draggable={false}

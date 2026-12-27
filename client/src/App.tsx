@@ -1,13 +1,15 @@
-import { AlertTriangle, HandCoins, Moon, Plus, ReceiptText, Sun, Users } from 'lucide-react'
+import { AlertTriangle, HandCoins, Moon, Plus, ReceiptText, Sun, Users, X } from 'lucide-react'
 import * as React from 'react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { ErrorState } from '@/components/ui/error-state'
 import { FullPageSpinner } from '@/components/ui/spinner'
 import { useAppState } from '@/context/AppStateContext'
 import { useTheme } from '@/context/ThemeContext'
+import { useOnline } from '@/lib/useOnline'
 import { LoginDialog } from '@/features/auth/LoginDialog'
 import { LogoutButton } from '@/features/auth/LogoutButton'
 import { ManageDialog } from '@/features/dashboard/ManageDialog'
@@ -54,21 +56,42 @@ function SettlementCardHeader({ settlements }: { settlements: Settlement[] }) {
 }
 
 function AppShell() {
-  const { state, loading, error, refetch } = useAppState()
+  const { state, loading, error, notice, dismissNotice, refetch } = useAppState()
   const [addExpenseOpen, setAddExpenseOpen] = React.useState(false)
+  const online = useOnline()
+  // Mạng trở lại sau khi từng mất: tự tải lại dữ liệu (có thể đã lỡ nhiều
+  // thay đổi trong lúc mất mạng) thay vì bắt người dùng F5.
+  const wasOffline = React.useRef(false)
+  React.useEffect(() => {
+    if (!online) {
+      wasOffline.current = true
+      return
+    }
+    if (wasOffline.current) {
+      wasOffline.current = false
+      refetch()
+    }
+  }, [online, refetch])
 
   if (loading && !state) {
     return <FullPageSpinner label="Đang tải dữ liệu chi tiêu chung..." />
   }
 
+  // Fallback toàn trang khi lần tải đầu thất bại — cùng khung ErrorState với
+  // các màn tải lỗi bên trong dialog.
   if (error && !state) {
     return (
-      <div className="mx-auto flex min-h-svh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
-        <Alert variant="destructive">
-          <AlertTitle>Không tải được dữ liệu</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-        <Button onClick={() => refetch()}>Thử lại</Button>
+      <div className="mx-auto flex min-h-svh w-full max-w-md flex-col items-center justify-center p-6">
+        <ErrorState
+          className="w-full"
+          title="Không tải được dữ liệu"
+          description={error}
+          action={
+            <Button type="button" onClick={() => refetch()}>
+              Thử lại
+            </Button>
+          }
+        />
       </div>
     )
   }
@@ -89,6 +112,34 @@ function AppShell() {
           {isAdmin ? <LogoutButton /> : <LoginDialog />}
         </div>
       </header>
+
+      {/* Banner xếp theo mức nghiêm trọng giảm dần: mất mạng -> lỗi thao tác
+          vừa thất bại -> dữ liệu có thể chưa mới nhất. */}
+      {!online && (
+        <Alert variant="warning">
+          <AlertDescription>
+            Mất kết nối mạng — thao tác sẽ lỗi cho tới khi có mạng lại. Dữ liệu tự tải lại khi kết nối trở lại.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {notice && (
+        <Alert variant={notice.tone}>
+          <div className="flex min-w-0 items-start gap-2">
+            <AlertDescription className="min-w-0 flex-1">{notice.message}</AlertDescription>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-my-1.5 -mr-2 size-7 shrink-0 text-current hover:bg-foreground/10"
+              onClick={dismissNotice}
+              aria-label="Đóng thông báo"
+            >
+              <X className="size-3.5" />
+            </Button>
+          </div>
+        </Alert>
+      )}
 
       {error && (
         <Alert variant="warning">
@@ -129,7 +180,11 @@ function AppShell() {
                 Thêm khoản chi
               </Button>
             </DialogTrigger>
-            <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+            {/* hideClose: form đã có nút "Huỷ" ngay cạnh nút lưu (luôn hiện —
+                cột phải sticky trên desktop, footer sticky trên mobile), thêm
+                nút X nữa là lối thoát thứ hai cùng nghĩa. Esc và bấm nền tối
+                vẫn đóng được. */}
+            <DialogContent className="sm:max-w-3xl" hideClose onOpenAutoFocus={(e) => e.preventDefault()}>
               <DialogHeader>
                 <DialogTitle>{isAdmin ? 'Thêm khoản chi' : 'Gửi yêu cầu thêm khoản chi'}</DialogTitle>
               </DialogHeader>
@@ -137,6 +192,7 @@ function AppShell() {
                 members={state.members}
                 mode={isAdmin ? 'admin' : 'request'}
                 onDone={() => setAddExpenseOpen(false)}
+                onCancel={() => setAddExpenseOpen(false)}
               />
             </DialogContent>
           </Dialog>

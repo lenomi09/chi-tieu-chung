@@ -28,7 +28,7 @@ function SummaryPanel({ summary, debts, members, settlements, isAdmin }: Summary
             key={s.id}
             type="button"
             onClick={() => setSelectedMember(members.find((m) => m.id === s.id) ?? null)}
-            className="group flex min-w-0 flex-col gap-2 rounded-xl border border-border/80 bg-card p-4 text-left shadow-xs outline-none transition-[transform,box-shadow,background-color,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:hover:translate-y-0"
+            className="group flex min-w-0 flex-col gap-2 rounded-xl border border-border/80 bg-card p-4 text-left shadow-xs outline-none transition-[transform,box-shadow,background-color,border-color] duration-base ease-standard hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:hover:translate-y-0"
           >
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 truncate text-sm font-medium">{s.name}</p>

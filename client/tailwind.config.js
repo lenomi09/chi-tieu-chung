@@ -76,6 +76,30 @@ export default {
       fontFamily: {
         sans: ['"Be Vietnam Pro"', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
+      // Nhịp chuyển động dùng chung cho cả app. Trước đây mỗi chỗ tự chọn
+      // 150ms/200ms và phần lớn không khai báo easing, nên các hiệu ứng lệch
+      // nhịp nhau. Giờ chỉ dùng 3 mốc và 1 đường cong chuẩn:
+      //   duration-fast (150ms) — phản hồi tức thì: hover, đổi màu, xoay icon
+      //   duration-base (200ms) — chuyển trạng thái: mở/đóng panel, view
+      //   duration-slow (300ms) — chuyển nội dung lớn: đổi màn trong dialog
+      // ease-standard giảm tốc nhẹ (nhanh lúc đầu, chậm dần) — cảm giác phản
+      // hồi tức thì mà không bị "trượt" như ease-in-out.
+      transitionDuration: {
+        fast: '150ms',
+        base: '200ms',
+        slow: '300ms',
+      },
+      transitionTimingFunction: {
+        standard: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+      // tailwindcss-animate đọc khoá animationDuration.DEFAULT cho .animate-in /
+      // .animate-out — tức hiệu ứng mở/đóng của MỌI modal, popover, select.
+      // Mặc định của plugin là 150ms nên trước đây các modal nhỏ chạy 150ms
+      // trong khi panel bộ lọc chạy 200ms, lệch nhịp nhau. Ép về duration-base.
+      // (Không sinh ra utility nào trùng với duration-* của transitionDuration.)
+      animationDuration: {
+        DEFAULT: '200ms',
+      },
     },
   },
   plugins: [animate],

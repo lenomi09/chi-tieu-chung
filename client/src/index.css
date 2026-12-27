@@ -120,38 +120,17 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-
-  /* Icon lịch mặc định của trình duyệt quá nhỏ/mờ, không style được rõ ràng —
-     ẩn icon gốc đi nhưng vẫn giữ nguyên vùng bấm để mở lịch (dùng cùng với
-     icon Calendar riêng của app đè lên trên, xem ExpenseForm). */
-  input[type='date'] {
-    position: relative;
-  }
-  input[type='date']::-webkit-calendar-picker-indicator {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 2.25rem;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
 }
 
-/* Safari/iOS không chịu giãn input[type=date] theo width:100% dù đã ép bằng
-   !important + đặt ngoài mọi @layer (bản vá trước, đã lên production nhưng
-   vẫn không ăn thua) — vì input[type=date] dùng "appearance" gốc của hệ
-   điều hành để render, WebKit tự tính kích thước theo layout nội bộ của
-   widget đó (bỏ qua CSS width) khi còn giữ appearance mặc định. Phải tắt hẳn
-   appearance gốc (-webkit-appearance: none) thì Safari mới nhường lại quyền
-   tính kích thước cho CSS bình thường như 1 input chữ. */
-input[type='date'] {
-  -webkit-appearance: none !important;
-  appearance: none !important;
-  display: block !important;
-  width: 100% !important;
+@layer components {
+  /* "Eyebrow" — cấp chữ phân cấp THẤP NHẤT, dùng chung cho: nhãn field (Label),
+     tiêu đề mục trong dialog (Tóm tắt, Thành viên...), header bảng và tiêu đề
+     nhóm trong bảng. Trước đây mỗi chỗ một cỡ (12px nhãn field, 11px header
+     bảng) và có chỗ để chữ thường ("Tóm tắt") trong khi chỗ khác viết hoa
+     ("CHIA CHO") — cùng vai trò mà 2 kiểu, nhìn lệch phân cấp. */
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase leading-4 tracking-[0.06em] text-muted-foreground;
+  }
 }
 
 /* Modal (Radix Dialog) tự khoá cuộn nền bằng cách ép width: <giá trị cố
@@ -178,5 +157,135 @@ body {
   .animate-spin {
     animation-duration: 1s !important;
     animation-iteration-count: infinite !important;
+  }
+}
+
+/* ── Chuẩn hoá easing cho hiệu ứng mở/đóng của tailwindcss-animate ──────────
+   .animate-in / .animate-out (dùng ở dialog, popover, select) chỉ khai báo
+   animation-name + animation-duration, KHÔNG khai báo timing function — nên
+   trước đây chúng chạy bằng giá trị mặc định của CSS là `ease`.
+
+   Phải kèm [data-state]: class thật trên phần tử là dạng `data-[state=open]:animate-in`,
+   Tailwind sinh ra selector `.animate-in[data-state=open]` — specificity
+   (0,2,0). Nếu chỉ viết `.animate-in` (0,1,0) thì rule này THUA và không có
+   tác dụng gì (đã đo: computed vẫn là `ease`). Kèm [data-state] để bằng
+   specificity, và vì rule nằm sau @tailwind utilities nên thắng.
+   Giá trị phải khớp transitionTimingFunction.standard trong tailwind.config.js. */
+.animate-in[data-state],
+.animate-out[data-state] {
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ── Tiêu đề dialog đứng yên khi cuộn thân ─────────────────────────────────
+   Mặc định thân dialog cuộn (scrollBody), nên khi nội dung dài, tiêu đề bị
+   cuộn trôi ra khỏi thẻ — đo được ở "Thêm khoản chi" (màn 800px): cuộn xuống
+   đáy thì tiêu đề trôi từ top 79px lên 3px. Nút X vốn đã đứng yên vì nó
+   absolute trên thẻ, chỉ tiêu đề bị trôi.
+
+   Cách sửa: cho DialogHeader sticky ở đỉnh vùng cuộn. Phải bù padding ngang
+   của khối nội dung (p-5 / p-6) bằng lề âm + padding cùng cỡ, để nền bg-card
+   phủ kín bề ngang thẻ — nếu không, nội dung sẽ lộ ra ở 2 dải 20px hai bên.
+   Padding trên của khối nội dung bị bỏ (rule :has bên dưới) và dồn vào chính
+   header, nên chữ tiêu đề giữ nguyên vị trí như trước. */
+.dialog-sticky-header > [data-slot='dialog-header'] {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: rgb(var(--card));
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+  padding-top: 1.25rem;
+  padding-bottom: 0.5rem;
+}
+
+/* CHỈ bỏ padding trên của khối nội dung khi nó MỞ ĐẦU bằng DialogHeader (phần
+   trên đã dồn vào header sticky). Trước đây việc này làm bằng class pt-0 vô
+   điều kiện trên DialogContent, nên các MÀN CON không dùng DialogHeader — xác
+   nhận xoá thành viên, xoá toàn bộ dữ liệu, báo đã trả nợ, xoá vĩnh viễn —
+   cũng mất padding trên: hàng tiêu đề và nút "←" dính sát mép thẻ, nhìn như
+   bị khuyết mất phần trên (đo được khoảng cách mép thẻ -> tiêu đề chỉ 1px,
+   trong khi các dialog bình thường là 25px). */
+.dialog-sticky-header:has(> [data-slot='dialog-header']) {
+  padding-top: 0;
+}
+
+@media (min-width: 640px) {
+  .dialog-sticky-header > [data-slot='dialog-header'] {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+    padding-top: 1.5rem;
+  }
+}
+
+/* ── View Transitions ───────────────────────────────────────────────────────
+   Dùng khi đổi nội dung lớn trong dialog (đổi tab thùng rác, đổi màn danh sách
+   -> chi tiết -> xác nhận). Chỉ phần tử mang class .vt-body được cross-fade —
+   phần còn lại của trang đứng yên nên không bị nhấp nháy cả màn hình.
+
+   Chỉ fade opacity, KHÔNG translate/scale: dialog là position:fixed, dịch
+   chuyển khung sẽ làm nó nhảy vị trí giữa ảnh "trước" và ảnh "sau".
+   Thời lượng dùng đúng token duration-slow (300ms) + ease-standard của theme. */
+.vt-body {
+  view-transition-name: dialog-body;
+}
+
+::view-transition-old(dialog-body),
+::view-transition-new(dialog-body) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  animation-fill-mode: both;
+  /* Ảnh chụp cũ/mới chồng lên nhau: nền trong suốt để chỉ thấy nội dung fade. */
+  background: transparent;
+}
+
+::view-transition-old(dialog-body) {
+  animation-name: vt-fade-out;
+}
+
+::view-transition-new(dialog-body) {
+  animation-name: vt-fade-in;
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Thao tác trong hàng thành viên chỉ hiện khi rê chuột ───────────────────
+   Dialog "Quản lý": mỗi hàng thành viên có 2 nút sửa/xoá. Trước đây chúng luôn
+   hiện, làm danh sách trông rối icon; giờ trên máy CÓ CHUỘT chúng ẩn đi tới khi
+   rê vào hàng hoặc Tab vào nút (focus-within), còn máy CẢM ỨNG (không có hover)
+   vẫn luôn hiện vì ở đó không có cách "rê chuột".
+
+   Viết bằng CSS thuần thay vì ghép utility Tailwind: cần group-hover +
+   group-focus-within cùng thắng một arbitrary variant [@media(hover:hover)],
+   mà thứ tự sinh CSS giữa arbitrary variant và group-* trong Tailwind v3 không
+   được bảo đảm — chỉ cần đảo thứ tự là nút không bao giờ hiện. Ở đây thứ tự do
+   chính khối này quyết định.
+
+   Dùng opacity (không display:none) để nút vẫn Tab tới được. */
+@media (hover: hover) and (pointer: fine) {
+  .member-row-actions {
+    opacity: 0;
+  }
+  .member-row:hover .member-row-actions,
+  .member-row:focus-within .member-row-actions {
+    opacity: 1;
+  }
+}
+
+/* Quy tắc giảm chuyển động ở trên chỉ khớp phần tử thường (*), không khớp
+   pseudo-element ::view-transition-* — nên phải tắt riêng. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(dialog-body),
+  ::view-transition-new(dialog-body) {
+    animation: none !important;
   }
 }

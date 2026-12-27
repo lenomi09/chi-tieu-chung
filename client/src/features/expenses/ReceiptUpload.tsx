@@ -1,5 +1,6 @@
 import { ImagePlus, Loader2, X } from 'lucide-react'
 import * as React from 'react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { compressImageFile, isImageFile } from './receiptUtils'
 
@@ -9,13 +10,21 @@ interface ReceiptUploadProps {
   onErrorMessage: (message: string) => void
   /** Có truyền thì bấm vào ảnh xem trước sẽ mở modal xem/zoom (BillViewerDialog) thay vì không làm gì. */
   onView?: (src: string) => void
+  /**
+   * Gọn: chưa có ảnh thì chỉ hiện 1 nút "Đính kèm ảnh", bấm mới bung khung
+   * kéo-thả. Dùng trong modal Thêm khoản chi — khung kéo-thả luôn hiện (cao
+   * ~90px) chiếm chỗ dù phần lớn lần thêm khoản chi không đính kèm ảnh.
+   */
+  compact?: boolean
 }
 
 // Ô chọn ảnh bill: kéo-thả, bấm để chọn, hoặc dán (Ctrl+V) ảnh từ clipboard.
 // Ảnh được nén phía trình duyệt trước khi lưu vào form (xem receiptUtils.ts).
-function ReceiptUpload({ value, onChange, onErrorMessage, onView }: ReceiptUploadProps) {
+function ReceiptUpload({ value, onChange, onErrorMessage, onView, compact = false }: ReceiptUploadProps) {
   const [dragActive, setDragActive] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
+  // compact: khung kéo-thả chỉ mở sau khi bấm "Đính kèm ảnh".
+  const [expanded, setExpanded] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
   const handleFile = React.useCallback(
@@ -51,17 +60,25 @@ function ReceiptUpload({ value, onChange, onErrorMessage, onView }: ReceiptUploa
 
   if (value) {
     return (
-      <div className="relative w-full max-w-[220px] overflow-hidden rounded-lg border border-input">
+      <div className={cn('relative w-full overflow-hidden rounded-lg border border-input', compact ? 'max-w-[120px]' : 'max-w-[220px]')}>
         {onView ? (
           <button
             type="button"
             onClick={() => onView(value)}
             className="block w-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <img src={value} alt="Ảnh bill đã đính kèm — bấm để phóng to" className="block max-h-52 w-full object-contain" />
+            <img
+              src={value}
+              alt="Ảnh bill đã đính kèm — bấm để phóng to"
+              className={cn('block w-full object-contain', compact ? 'max-h-24' : 'max-h-52')}
+            />
           </button>
         ) : (
-          <img src={value} alt="Ảnh bill đã đính kèm" className="block max-h-52 w-full object-contain" />
+          <img
+            src={value}
+            alt="Ảnh bill đã đính kèm"
+            className={cn('block w-full object-contain', compact ? 'max-h-24' : 'max-h-52')}
+          />
         )}
         <button
           type="button"
@@ -71,6 +88,26 @@ function ReceiptUpload({ value, onChange, onErrorMessage, onView }: ReceiptUploa
           <X className="size-3.5" />
           <span className="sr-only">Xoá ảnh bill</span>
         </button>
+      </div>
+    )
+  }
+
+  // compact + chưa mở: chỉ 1 nút nhỏ thay cho khung kéo-thả cao ~90px.
+  if (compact && !expanded) {
+    return (
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => setExpanded(true)}>
+          <ImagePlus />
+          Đính kèm ảnh
+        </Button>
+        <span className="text-xs text-muted-foreground">không bắt buộc</span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => handleFile(e.target.files?.[0])}
+        />
       </div>
     )
   }

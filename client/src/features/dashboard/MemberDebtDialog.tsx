@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { Debt, Member, Settlement } from '@/lib/types'
+import { withViewTransition } from '@/lib/view-transition'
 import { DebtDetailView } from './DebtDetailView'
 import { DebtRow } from './DebtRow'
 import { SettleDebtView } from './SettleDebtView'
@@ -23,6 +24,25 @@ interface MemberDebtDialogProps {
 function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpenChange }: MemberDebtDialogProps) {
   const [detailDebt, setDetailDebt] = React.useState<Debt | null>(null)
   const [settleDebt, setSettleDebt] = React.useState<Debt | null>(null)
+
+  // Dialog này được MỞ TỪ BÊN NGOÀI (bấm thẻ thành viên ở SummaryPanel), không
+  // có DialogTrigger bên trong. Radix chỉ gọi onOpenChange khi có tương tác
+  // (trigger/Escape/click nền), KHÔNG gọi khi prop `open` đổi từ false sang
+  // true — nên reset-on-open trong handleOpenChange không bao giờ chạy. Hệ quả
+  // đã đo: thoát màn con bằng Escape rồi mở lại vẫn thấy màn con
+  // ("Ghi nhận đã trả nợ?").
+  //
+  // Sửa bằng cách chỉnh state ngay trong lúc render khi member đổi — đúng
+  // pattern React khuyến nghị thay cho useEffect (không thêm vòng render thừa,
+  // không có cảnh "hiện màn cũ 1 khung hình rồi mới reset").
+  const memberId = member?.id ?? null
+  const [prevMemberId, setPrevMemberId] = React.useState(memberId)
+  if (memberId !== prevMemberId) {
+    setPrevMemberId(memberId)
+    setDetailDebt(null)
+    setSettleDebt(null)
+  }
+
   const memberName = new Map(members.map((m) => [m.id, m.name]))
   const owedByMember = member ? debts.filter((d) => d.fromId === member.id) : []
   const owedToMember = member ? debts.filter((d) => d.toId === member.id) : []
@@ -34,17 +54,18 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
   const isPending = (d: Debt) =>
     settlements.some((s) => s.status === 'pending' && s.fromId === d.fromId && s.toId === d.toId)
 
+  // Dialog mở từ bên ngoài nên onOpenChange CHỈ được gọi khi đóng (Escape /
+  // bấm nền). Việc reset màn con đã làm ở khối reset-theo-member phía trên,
+  // nên ở đây chỉ cần báo lên cha.
   const handleOpenChange = (open: boolean) => {
-    if (!open) {
-      setDetailDebt(null)
-      setSettleDebt(null)
-    }
     onOpenChange(open)
   }
 
   const backToList = () => {
-    setDetailDebt(null)
-    setSettleDebt(null)
+    withViewTransition(() => {
+      setDetailDebt(null)
+      setSettleDebt(null)
+    })
   }
 
   return (
@@ -52,8 +73,11 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
       {/* Màn chi tiết 1 khoản nợ (DebtDetailView) tự quản vùng cuộn riêng cho
           danh sách khoản chi — tiêu đề "A nợ B" và ô khớp/lệch số nợ phải
           đứng yên — nên tắt cuộn thân dialog ở riêng màn đó. 2 màn còn lại
-          (danh sách nợ, xác nhận đã trả) vẫn cuộn cả thân như trước. */}
-      <DialogContent scrollBody={!detailDebt}>
+          (danh sách nợ, xác nhận đã trả) vẫn cuộn cả thân như trước.
+          vt-body: đổi màn danh sách <-> chi tiết <-> xác nhận đã trả cross-fade. */}
+      {/* hideClose ở màn xác nhận ghi nhận/báo đã trả nợ (đáy đã có "Huỷ");
+          màn danh sách nợ và màn CHI TIẾT khoản nợ (chỉ để xem) vẫn giữ X. */}
+      <DialogContent scrollBody={!detailDebt} className="vt-body" hideClose={!!settleDebt}>
         {member &&
           (detailDebt ? (
             <DebtDetailView debt={detailDebt} memberName={memberName} onBack={backToList} />
@@ -87,8 +111,8 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
                           toName={memberName.get(d.toId) ?? '?'}
                           isAdmin={isAdmin}
                           isPending={isPending(d)}
-                          onOpenDetail={() => setDetailDebt(d)}
-                          onRequestSettle={() => setSettleDebt(d)}
+                          onOpenDetail={() => withViewTransition(() => setDetailDebt(d))}
+                          onRequestSettle={() => withViewTransition(() => setSettleDebt(d))}
                         />
                       ))}
                     </div>
@@ -109,8 +133,8 @@ function MemberDebtDialog({ member, debts, members, settlements, isAdmin, onOpen
                           toName={memberName.get(d.toId) ?? '?'}
                           isAdmin={isAdmin}
                           isPending={isPending(d)}
-                          onOpenDetail={() => setDetailDebt(d)}
-                          onRequestSettle={() => setSettleDebt(d)}
+                          onOpenDetail={() => withViewTransition(() => setDetailDebt(d))}
+                          onRequestSettle={() => withViewTransition(() => setSettleDebt(d))}
                         />
                       ))}
                     </div>

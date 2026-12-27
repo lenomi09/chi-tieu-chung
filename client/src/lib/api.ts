@@ -1,6 +1,19 @@
 import type { AppState, DebtExplain, ExpensePayload, SettlementExplain, SettlementPayload, TrashState } from './types'
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** Mã HTTP — để chỗ gọi phân biệt được 401 (hết phiên) với lỗi khác. */
+  status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+// Sự kiện báo "phiên admin đã hết" để AppStateContext tải lại state (lúc đó
+// isAdmin chuyển về false, giao diện tự về chế độ khách). Phát qua window để
+// lớp api không phải biết React.
+export const AUTH_EXPIRED_EVENT = 'auth-expired'
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
@@ -8,6 +21,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
   })
+
+  // 401 ở /api/login là SAI MẬT KHẨU, không phải hết phiên — không báo sự kiện.
+  if (res.status === 401 && path !== '/api/login') {
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+  }
 
   const text = await res.text()
   let body: unknown = null
@@ -24,7 +42,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       body && typeof body === 'object' && 'error' in body && typeof (body as { error?: unknown }).error === 'string'
         ? (body as { error: string }).error
         : 'Có lỗi xảy ra, vui lòng thử lại'
-    throw new ApiError(message)
+    throw new ApiError(message, res.status)
   }
 
   return body as T

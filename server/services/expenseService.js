@@ -6,6 +6,9 @@
 
 const MAX_RECEIPT_LENGTH = 4 * 1024 * 1024; // ~4MB chuỗi base64
 const MAX_SPLIT_ITEMS_LENGTH = 20 * 1024; // dư sức cho vài chục món
+// Mô tả là tiêu đề ngắn hiện trong bảng — phần dài dồn sang `note`.
+const MAX_DESCRIPTION_LENGTH = 60;
+const MAX_NOTE_LENGTH = 1000;
 
 // Chia riêng từng người (thay vì chia đều): shareAmounts là { memberId: số tiền }.
 // Không bắt buộc — không gửi (hoặc gửi rỗng) thì coi như chia đều như cũ.
@@ -49,10 +52,21 @@ function normalizeShareAmounts(shareAmounts) {
   return out;
 }
 
-function validateExpenseInput(body, members) {
+// `originalDescription` = mô tả hiện tại trong DB khi SỬA (null khi tạo mới).
+// Cho phép giữ nguyên mô tả cũ dài hơn 60 ký tự — nếu không, mọi khoản chi có
+// từ trước sẽ bị khoá: admin không sửa được ngày/ảnh bill mà không phải rút ngắn
+// mô tả trước. Chỉ chặn khi đổi sang một mô tả quá dài KHÁC mô tả gốc.
+function validateExpenseInput(body, members, { originalDescription = null } = {}) {
   const amount = Number(body.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
     return 'Số tiền phải lớn hơn 0';
+  }
+  const description = (body.description || '').trim();
+  if (description.length > MAX_DESCRIPTION_LENGTH && description !== originalDescription) {
+    return `Mô tả tối đa ${MAX_DESCRIPTION_LENGTH} ký tự`;
+  }
+  if ((body.note || '').trim().length > MAX_NOTE_LENGTH) {
+    return `Ghi chú tối đa ${MAX_NOTE_LENGTH} ký tự`;
   }
   if (!body.payerId || !members.some((m) => m.id === body.payerId)) {
     return 'Vui lòng chọn người trả hợp lệ';
@@ -109,6 +123,7 @@ function buildExpensePayload(body, members) {
   return {
     date: body.date,
     description: (body.description || '').trim(),
+    note: (body.note || '').trim(),
     amount: Math.round(Number(body.amount)),
     payerId: body.payerId,
     shareMemberIds: body.shareMemberIds.filter((id) => members.some((m) => m.id === id)),

@@ -21,6 +21,8 @@ export interface Expense {
   id: string
   date: string
   description: string
+  /** Ghi chú tự do, không bắt buộc, tối đa 1000 ký tự (phần dài dồn vào đây). */
+  note: string
   amount: number
   payerId: string
   status: RequestStatus
@@ -82,6 +84,7 @@ export interface AppState {
 export interface ExpensePayload {
   date: string
   description: string
+  note: string
   amount: number
   payerId: string
   shareMemberIds: string[]

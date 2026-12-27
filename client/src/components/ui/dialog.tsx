@@ -54,6 +54,34 @@ function useBodyScrollLock(locked: boolean) {
   }, [locked]);
 }
 
+// Bàn phím ảo trên mobile KHÔNG làm layout viewport nhỏ lại (cả Chrome lẫn
+// Safari iOS): dialog đang căn giữa theo layout viewport, nên khi bấm vào ô
+// nhập, nửa dưới của thẻ — đúng chỗ ô nhập và nút Gửi — bị bàn phím che.
+// VisualViewport mới là vùng thật sự nhìn thấy được: đo phần bàn phím chiếm ở
+// đáy (layout viewport trừ đi vùng nhìn thấy) rồi thu khung định vị của dialog
+// về đúng vùng đó, để dialog vẫn căn giữa nhưng nằm trọn phía trên bàn phím.
+// Ngưỡng 100px để bỏ qua thay đổi nhỏ do thanh địa chỉ của trình duyệt mobile
+// ẩn/hiện (khoảng 50-60px), tránh dialog nhấp nháy dịch lên xuống.
+function useKeyboardViewport(): { top: number; height: number } | null {
+  const [box, setBox] = React.useState<{ top: number; height: number } | null>(null);
+  React.useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const covered = window.innerHeight - (vv.height + vv.offsetTop);
+      setBox(covered > 100 ? { top: Math.round(vv.offsetTop), height: Math.round(vv.height) } : null);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return box;
+}
+
 function Dialog({ open, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
   useBodyScrollLock(!!open);
   return <DialogPrimitive.Root open={open} {...props} />;
@@ -81,7 +109,9 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean; scrollBody?: boolean }
->(({ className, children, hideClose, scrollBody = true, ...props }, ref) => (
+>(({ className, children, hideClose, scrollBody = true, style, ...props }, ref) => {
+  const keyboard = useKeyboardViewport();
+  return (
   <DialogPortal>
     <DialogOverlay />
     {/* Content chỉ lo việc định vị (fixed, phủ kín màn hình, căn giữa bằng
@@ -100,6 +130,10 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+      // Khi bàn phím ảo đang hiện: thu khung định vị về đúng vùng nhìn thấy
+      // được (phía trên bàn phím) thay vì phủ kín layout viewport. Dialog vẫn
+      // căn giữa nhờ flex, nên chỉ "dịch lên" vừa đủ, không bị che.
+      style={keyboard ? { top: keyboard.top, bottom: 'auto', height: keyboard.height, ...style } : style}
       {...props}
     >
       <DialogPrimitive.Close
@@ -109,7 +143,11 @@ const DialogContent = React.forwardRef<
       />
       <div
         className={cn(
-          'relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-xl',
+          'relative z-10 flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-xl',
+          // Bàn phím mở: thẻ cao tối đa bằng khung còn lại phía trên bàn phím
+          // (max-h-full), thay vì 85% layout viewport vốn cao hơn khung đó và
+          // sẽ tràn xuống dưới bàn phím.
+          keyboard ? 'max-h-full' : 'max-h-[85vh]',
           className
         )}
       >
@@ -129,7 +167,12 @@ const DialogContent = React.forwardRef<
           <div
             className={cn(
               'min-w-0 gap-5 p-5 sm:p-6',
-              scrollBody ? 'grid grid-cols-1' : 'flex min-h-0 flex-1 flex-col',
+              // Padding TRÊN của khối nội dung do CSS quyết định (xem
+              // .dialog-sticky-header trong index.css): có DialogHeader thì bỏ
+              // pt (header sticky tự cấp padding trên), màn con không có
+              // DialogHeader thì GIỮ pt — nếu không, hàng tiêu đề + nút "←"
+              // của màn con dính sát mép thẻ, trông như bị khuyết phần trên.
+              scrollBody ? 'dialog-sticky-header grid grid-cols-1' : 'flex min-h-0 flex-1 flex-col',
               className
             )}
           >
@@ -137,7 +180,12 @@ const DialogContent = React.forwardRef<
           </div>
         </div>
         {!hideClose && (
-          <DialogPrimitive.Close className="absolute right-4 top-4 flex size-7 items-center justify-center rounded-full text-muted-foreground opacity-80 outline-none transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:pointer-events-none">
+          // z-20: header sticky của thân dialog (z-10, xem .dialog-sticky-header)
+          // phủ nền bg-card lên vùng này, nếu nút X không có z-index cao hơn thì
+          // bị che và KHÔNG bấm được (đã đo bằng elementFromPoint: điểm giữa nút
+          // X trả về chính header thay vì nút). Nút X là con của thẻ, cùng
+          // stacking context với vùng cuộn nên chỉ cần z cao hơn là đủ.
+          <DialogPrimitive.Close className="absolute right-4 top-4 z-20 flex size-7 items-center justify-center rounded-full text-muted-foreground opacity-80 outline-none transition-[opacity,background-color,color] hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:pointer-events-none">
             <X className="size-4" />
             <span className="sr-only">Đóng</span>
           </DialogPrimitive.Close>
@@ -145,11 +193,14 @@ const DialogContent = React.forwardRef<
       </div>
     </DialogPrimitive.Content>
   </DialogPortal>
-))
+  )
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1.5 text-left', className)} {...props} />
+  // data-slot để CSS .dialog-sticky-header (index.css) bám vào mà cho tiêu đề
+  // đứng yên khi cuộn thân dialog — xem chú thích ở DialogContent.
+  return <div data-slot="dialog-header" className={cn('flex flex-col gap-1.5 text-left', className)} {...props} />
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

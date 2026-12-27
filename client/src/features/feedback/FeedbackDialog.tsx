@@ -79,7 +79,8 @@ function FeedbackDialog() {
           <span className="hidden sm:inline">Góp ý</span>
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      {/* hideClose: form có nút "Huỷ" ở đáy — X là lối thoát thứ hai cùng nghĩa. */}
+      <DialogContent hideClose>
         <DialogHeader>
           <DialogTitle>Gửi góp ý</DialogTitle>
           <DialogDescription>Báo lỗi hoặc đề xuất tính năng, mình sẽ nhận được qua email.</DialogDescription>
@@ -105,9 +106,11 @@ function FeedbackDialog() {
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Huỷ
               </Button>
-              <Button type="submit" loading={submitting}>
+              <Button type="submit" loading={submitting} aria-label="Gửi góp ý">
                 {!submitting && <Send />}
-                Gửi
+                {/* Mobile: chỉ còn icon máy bay giấy — nhãn "Gửi" ẩn đi vì icon
+                    đã đủ rõ. Nhãn đầy đủ nằm ở aria-label. */}
+                <span className="hidden sm:inline">Gửi</span>
               </Button>
             </DialogFooter>
           </form>

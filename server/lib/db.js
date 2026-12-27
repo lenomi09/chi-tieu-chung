@@ -32,6 +32,7 @@ async function doInit() {
         id TEXT PRIMARY KEY,
         date TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
         amount REAL NOT NULL,
         payer_id TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'approved',
@@ -106,6 +107,12 @@ async function doInit() {
   if (!(await columnExists('settlements', 'deleted_at'))) {
     await client.execute('ALTER TABLE settlements ADD COLUMN deleted_at TEXT');
   }
+  // Ghi chú tự do cho khoản chi (tối đa 1000 ký tự, không bắt buộc) — tách khỏi
+  // description để mô tả luôn ngắn gọn trong bảng, phần dài dồn vào đây. DEFAULT ''
+  // để dữ liệu cũ (và mọi INSERT không liệt kê cột này) tự có giá trị rỗng.
+  if (!(await columnExists('expenses', 'note'))) {
+    await client.execute("ALTER TABLE expenses ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+  }
   // Backfill cho dữ liệu ĐÃ duyệt từ trước khi có cột approved_at: gán mốc
   // đầu ngày (00:00:00) của chính `date` bản ghi đó — không phải giờ thật,
   // nhưng luôn ĐÚNG một sự thật là các khoản này đã được duyệt trước "bây
@@ -120,6 +127,20 @@ async function doInit() {
     ],
     'write'
   );
+
+  // Tên thành viên phải duy nhất (không phân biệt hoa/thường, bỏ khoảng trắng
+  // đầu cuối): 2 người trùng tên thì danh sách chia tiền không còn phân biệt
+  // được ai với ai. Chặn ở cả tầng code (memberNameTaken, trả lỗi thân thiện)
+  // lẫn index dưới đây (chặn cuối, phòng khi có request chen ngang).
+  // Bọc try/catch vì DB cũ đã lỡ có tên trùng thì CREATE UNIQUE INDEX sẽ lỗi —
+  // không được để lỗi đó làm hỏng cả quá trình khởi tạo DB.
+  try {
+    await client.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_members_name_unique ON members (lower(trim(name)))'
+    );
+  } catch (err) {
+    console.warn('Không tạo được unique index cho tên thành viên (DB đã có tên trùng?):', err.message);
+  }
 }
 
 function init() {
@@ -144,6 +165,17 @@ async function addMember(name) {
   const id = newId();
   await client.execute({ sql: 'INSERT INTO members (id, name) VALUES (?, ?)', args: [id, name] });
   return id;
+}
+
+// Tên đã có người dùng chưa (không phân biệt hoa/thường, bỏ khoảng trắng đầu
+// cuối). `excludeId` để khi ĐỔI TÊN không tự báo trùng với chính mình.
+async function memberNameTaken(name, excludeId = null) {
+  await init();
+  const rs = await client.execute({
+    sql: 'SELECT id FROM members WHERE lower(trim(name)) = lower(trim(?)) AND id <> ? LIMIT 1',
+    args: [name, excludeId ?? ''],
+  });
+  return rs.rows.length > 0;
 }
 
 async function renameMember(id, name) {
@@ -181,7 +213,7 @@ async function getExpenses() {
   // qua getExpenseReceipt() khi người dùng thực sự bấm xem.
   const [expRs, shareRs] = await Promise.all([
     client.execute(
-      "SELECT id, date, description, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at FROM expenses WHERE deleted_at IS NULL ORDER BY date DESC, rowid DESC"
+      "SELECT id, date, description, note, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at FROM expenses WHERE deleted_at IS NULL ORDER BY date DESC, rowid DESC"
     ),
     client.execute('SELECT expense_id, member_id, amount FROM expense_shares'),
   ]);
@@ -202,6 +234,7 @@ async function getExpenses() {
     id: r.id,
     date: r.date,
     description: r.description,
+    note: r.note || '',
     amount: r.amount,
     payerId: r.payer_id,
     status: r.status,
@@ -240,6 +273,7 @@ async function getExpenseReceipt(id) {
 async function addExpense({
   date,
   description,
+  note = '',
   amount,
   payerId,
   shareMemberIds,
@@ -253,11 +287,12 @@ async function addExpense({
   const approvedAt = status === 'approved' ? new Date().toISOString() : null;
   const statements = [
     {
-      sql: 'INSERT INTO expenses (id, date, description, amount, payer_id, status, receipt, split_items, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      sql: 'INSERT INTO expenses (id, date, description, note, amount, payer_id, status, receipt, split_items, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       args: [
         id,
         date,
         description,
+        note,
         amount,
         payerId,
         status,
@@ -290,13 +325,22 @@ async function setExpenseStatus(id, status) {
 
 async function updateExpense(
   id,
-  { date, description, amount, payerId, shareMemberIds, shareAmounts = null, receipt = null, splitItems = null }
+  { date, description, note = '', amount, payerId, shareMemberIds, shareAmounts = null, receipt = null, splitItems = null }
 ) {
   await init();
   const statements = [
     {
-      sql: 'UPDATE expenses SET date = ?, description = ?, amount = ?, payer_id = ?, receipt = ?, split_items = ? WHERE id = ?',
-      args: [date, description, amount, payerId, receipt, splitItems ? JSON.stringify(splitItems) : null, id],
+      sql: 'UPDATE expenses SET date = ?, description = ?, note = ?, amount = ?, payer_id = ?, receipt = ?, split_items = ? WHERE id = ?',
+      args: [
+        date,
+        description,
+        note,
+        amount,
+        payerId,
+        receipt,
+        splitItems ? JSON.stringify(splitItems) : null,
+        id,
+      ],
     },
     { sql: 'DELETE FROM expense_shares WHERE expense_id = ?', args: [id] },
     ...shareMemberIds.map((mid) => ({
@@ -319,12 +363,18 @@ async function correctExpenseTiming(id, { effectiveAt }) {
   return rs.rowsAffected > 0;
 }
 
-async function expenseExists(id) {
+// Trả mô tả hiện tại của khoản chi CHƯA xoá, hoặc null nếu không tồn tại.
+// 1 query làm cả 2 việc: kiểm tra tồn tại (404 ở PUT) và lấy mô tả gốc để cho
+// phép giữ nguyên mô tả cũ dài hơn giới hạn 60 ký tự (xem validateExpenseInput).
+// Chỉ tính khoản CHƯA xoá — khoản đang trong thùng rác phải bị coi như không
+// tồn tại để PUT /api/expenses/:id từ chối sửa một "khoản vô hình".
+async function getExpenseDescription(id) {
   await init();
-  // Chỉ tính khoản CHƯA xoá — khoản đang trong thùng rác phải bị coi như không
-  // tồn tại để PUT /api/expenses/:id từ chối sửa một "khoản vô hình".
-  const rs = await client.execute({ sql: 'SELECT 1 FROM expenses WHERE id = ? AND deleted_at IS NULL', args: [id] });
-  return rs.rows.length > 0;
+  const rs = await client.execute({
+    sql: 'SELECT description FROM expenses WHERE id = ? AND deleted_at IS NULL',
+    args: [id],
+  });
+  return rs.rows.length ? rs.rows[0].description : null;
 }
 
 // Xoá MỀM: chỉ đánh dấu deleted_at, dữ liệu (chia tiền, ảnh bill, món, mốc
@@ -478,7 +528,7 @@ async function getTrash() {
   await init();
   const [expRs, shareRs, setRs] = await Promise.all([
     client.execute(
-      "SELECT id, date, description, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at, deleted_at FROM expenses WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC"
+      "SELECT id, date, description, note, amount, payer_id, status, (receipt IS NOT NULL) AS has_receipt, split_items, effective_at, approved_at, deleted_at FROM expenses WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC"
     ),
     client.execute('SELECT expense_id, member_id, amount FROM expense_shares'),
     client.execute(
@@ -505,6 +555,7 @@ async function getTrash() {
       id: r.id,
       date: r.date,
       description: r.description,
+      note: r.note || '',
       amount: r.amount,
       payerId: r.payer_id,
       status: r.status,
@@ -534,6 +585,7 @@ module.exports = {
   newId,
   getMembers,
   addMember,
+  memberNameTaken,
   renameMember,
   memberIsReferenced,
   deleteMember,
@@ -541,7 +593,7 @@ module.exports = {
   addExpense,
   updateExpense,
   correctExpenseTiming,
-  expenseExists,
+  getExpenseDescription,
   getExpenseReceipt,
   setExpenseStatus,
   deleteExpense,

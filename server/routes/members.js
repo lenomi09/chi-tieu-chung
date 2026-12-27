@@ -14,6 +14,9 @@ router.post(
   asyncRoute(async (req, res) => {
     const name = (req.body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'Tên thành viên không được để trống' });
+    if (await db.memberNameTaken(name)) {
+      return res.status(400).json({ error: `Đã có thành viên tên "${name}" rồi` });
+    }
     await db.addMember(name);
     res.json(await buildState(req));
   })
@@ -25,6 +28,10 @@ router.put(
   asyncRoute(async (req, res) => {
     const name = (req.body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'Tên thành viên không được để trống' });
+    // Loại trừ chính thành viên đang sửa — giữ nguyên tên cũ không tính là trùng.
+    if (await db.memberNameTaken(name, req.params.id)) {
+      return res.status(400).json({ error: `Đã có thành viên tên "${name}" rồi` });
+    }
     const ok = await db.renameMember(req.params.id, name);
     if (!ok) return res.status(404).json({ error: 'Không tìm thấy thành viên' });
     res.json(await buildState(req));

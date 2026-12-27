@@ -1,25 +1,27 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarDays, CheckCircle2, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { DatePicker } from '@/components/ui/date-picker'
 import { FormField } from '@/components/ui/form-field'
+import { InlineError } from '@/components/ui/inline-error'
 import { Input } from '@/components/ui/input'
+import { InputGroup } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { useAppState } from '@/context/AppStateContext'
 import { api, ApiError } from '@/lib/api'
 import { formatCurrency, todayIso } from '@/lib/format'
+import { avatarLabels } from '@/lib/name'
 import type { Expense, ExpensePayload, Member } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { BillViewerDialog } from './BillViewerDialog'
 import { ReceiptUpload } from './ReceiptUpload'
-import { type ExpenseFormValues, expenseFormSchema } from './schema'
+import { createExpenseFormSchema, type ExpenseFormValues } from './schema'
 import { computeItemBasedShares, parseSumExpression, type SplitItem } from './shareUtils'
-
-const MEMBER_PICKER_GRID = 'grid grid-cols-2 gap-x-2 gap-y-0.5 sm:grid-cols-4'
 
 interface ExpenseFormProps {
   members: Member[]
@@ -27,6 +29,154 @@ interface ExpenseFormProps {
   /** admin: lưu trực tiếp (approved ngay). request: gửi yêu cầu, chờ admin duyệt. */
   mode: 'admin' | 'request'
   onDone?: () => void
+  /** Đóng modal mà không lưu (nút "Huỷ"). */
+  onCancel?: () => void
+}
+
+/** Chip chọn 1 thành viên vào "Chia cho" — avatar chữ cái đầu + tên, bấm để bật/tắt. */
+function MemberChip({
+  name,
+  label,
+  checked,
+  onToggle,
+}: {
+  name: string
+  /** Nhãn avatar đã phân biệt được (xem avatarLabels). */
+  label: string
+  checked: boolean
+  onToggle: (checked: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={() => onToggle(!checked)}
+      title={name}
+      className={cn(
+        'flex max-w-full min-w-0 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
+        checked
+          ? 'border-primary/60 bg-primary/10 text-foreground hover:bg-primary/15'
+          : 'border-border bg-card text-muted-foreground hover:bg-accent/60'
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold tabular-nums',
+          checked ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+        )}
+        aria-hidden="true"
+      >
+        {label}
+      </span>
+      <span className="min-w-0 truncate">{name}</span>
+    </button>
+  )
+}
+
+/**
+ * Nút chọn 1 người dạng avatar tròn, chỉ hiện nhãn — dùng cho danh sách
+ * người nhận từng món và người nhận "phần còn lại". Thay lưới checkbox có tên
+ * đầy đủ: mỗi món mà lặp lại cả danh sách tên thì form dài gấp mấy lần.
+ */
+function MemberAvatarToggle({
+  name,
+  label,
+  checked,
+  onToggle,
+}: {
+  name: string
+  /** Nhãn avatar đã phân biệt được (xem avatarLabels). */
+  label: string
+  checked: boolean
+  onToggle: (checked: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={() => onToggle(!checked)}
+      title={name}
+      className={cn(
+        'flex size-7 shrink-0 items-center justify-center rounded-full border text-[9px] font-semibold tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
+        checked
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-border bg-card text-muted-foreground hover:bg-accent'
+      )}
+    >
+      <span aria-hidden="true">{label}</span>
+      <span className="sr-only">{name}</span>
+    </button>
+  )
+}
+
+/** Thẻ tóm tắt: tổng tiền, số người chia, mỗi người bao nhiêu, người trả. */
+function ExpenseSummary({
+  amount,
+  shareCount,
+  payerName,
+  itemCount,
+  splitUiMode,
+}: {
+  amount: number
+  shareCount: number
+  payerName: string
+  itemCount: number
+  splitUiMode: 'equal' | 'byItem'
+}) {
+  const perPerson = shareCount > 0 ? Math.round(amount / shareCount) : 0
+  return (
+    <dl className="flex flex-col gap-2 text-sm">
+      {/* Tiêu đề mục dùng đúng class .eyebrow của nhãn field — trước đây để chữ
+          thường 12px nên lệch với "CHIA CHO", "CÁCH CHIA" ngay bên cạnh. */}
+      <p className="eyebrow">Tóm tắt</p>
+      <div className="flex items-baseline justify-between gap-2">
+        <dt className="text-xs text-muted-foreground">Tổng</dt>
+        <dd className="text-sm font-semibold tabular-nums">{formatCurrency(amount)}</dd>
+      </div>
+      {shareCount > 0 && (
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-xs text-muted-foreground">
+            {splitUiMode === 'equal' ? `${shareCount} người chia` : 'Chia theo món'}
+          </dt>
+          <dd className="text-sm font-medium tabular-nums text-muted-foreground">
+            {splitUiMode === 'equal' ? `~${formatCurrency(perPerson)}` : `${itemCount} món`}
+          </dd>
+        </div>
+      )}
+      <div className="flex items-baseline justify-between gap-2">
+        <dt className="text-xs text-muted-foreground">Người trả</dt>
+        <dd className="min-w-0 truncate text-right text-sm font-medium" title={payerName}>
+          {payerName}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+/** Hàng nút Lưu/Huỷ — dùng chung cho cột tóm tắt (desktop) và footer dính (mobile). */
+function FormActions({
+  label,
+  busy,
+  disabled,
+  onCancel,
+}: {
+  label: string
+  busy: boolean
+  disabled: boolean
+  onCancel?: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Button type="submit" loading={busy} disabled={disabled} className="w-full">
+        {label}
+      </Button>
+      {onCancel && (
+        <Button type="button" variant="outline" onClick={onCancel} disabled={busy} className="w-full">
+          Huỷ
+        </Button>
+      )}
+    </div>
+  )
 }
 
 function buildDefaultValues(members: Member[], expense?: Expense | null): ExpenseFormValues {
@@ -34,6 +184,7 @@ function buildDefaultValues(members: Member[], expense?: Expense | null): Expens
     return {
       date: expense.date,
       description: expense.description,
+      note: expense.note ?? '',
       amount: expense.amount,
       payerId: expense.payerId,
       shareMemberIds: expense.shareMemberIds,
@@ -47,6 +198,7 @@ function buildDefaultValues(members: Member[], expense?: Expense | null): Expens
   return {
     date: todayIso(),
     description: '',
+    note: '',
     // Để trống thay vì mặc định 0 — 0 trông giống một số tiền thật đã nhập.
     amount: undefined as unknown as number,
     payerId: members[0]?.id ?? '',
@@ -57,8 +209,38 @@ function buildDefaultValues(members: Member[], expense?: Expense | null): Expens
   }
 }
 
-function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
+// Header của dialog dính ở đỉnh vùng cuộn (index.css: .dialog-sticky-header) với
+// nền bg-card + z-10, nên cột tóm tắt sticky đặt `top: 0` sẽ trượt VÀO DƯỚI
+// header và bị che mất phần trên (đo được: header cao 60px, cột tóm tắt dính ở
+// top 0 nên mất 60px đầu). Vì vậy phải dính bên dưới header. Đo chiều cao header
+// thật thay vì hardcode, vì tiêu đề dài có thể xuống 2 dòng khi màn hẹp.
+function useDialogHeaderHeight(ref: React.RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState(0)
+
+  useLayoutEffect(() => {
+    const header = ref.current
+      ?.closest('[role="dialog"]')
+      ?.querySelector<HTMLElement>('[data-slot="dialog-header"]')
+    if (!header) return
+    // offsetHeight, KHÔNG phải getBoundingClientRect().height: dialog mở bằng
+    // animation zoom-in 95%, nên lần đo đầu (giữa animation) ra 57px thay vì
+    // 60px thật — transform ảnh hưởng getBoundingClientRect nhưng không ảnh
+    // hưởng offsetHeight. ResizeObserver cũng không bắn lại khi transform xong.
+    const update = () => setHeight(header.offsetHeight)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [ref])
+
+  return height
+}
+
+function ExpenseForm({ members, expense, mode, onDone, onCancel }: ExpenseFormProps) {
   const { mutate } = useAppState()
+  // Schema phụ thuộc mô tả GỐC (khi sửa): cho phép giữ nguyên mô tả cũ dài hơn
+  // 60 ký tự mà không bắt người dùng rút ngắn mới lưu được.
+  const schema = useMemo(() => createExpenseFormSchema(expense?.description ?? null), [expense?.description])
   const {
     register,
     handleSubmit,
@@ -68,7 +250,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ExpenseFormValues>({
-    resolver: zodResolver(expenseFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: buildDefaultValues(members, expense),
   })
 
@@ -102,7 +284,30 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
   const shareMemberIds = useWatch({ control, name: 'shareMemberIds' }) ?? []
   const shareAmounts = useWatch({ control, name: 'shareAmounts' }) ?? {}
   const amount = useWatch({ control, name: 'amount' })
+  const date = useWatch({ control, name: 'date' }) ?? ''
+  const description = useWatch({ control, name: 'description' }) ?? ''
+
+  // Cột tóm tắt dính BÊN DƯỚI header sticky của dialog (xem useDialogHeaderHeight).
+  const formRef = useRef<HTMLFormElement>(null)
+  const dialogHeaderHeight = useDialogHeaderHeight(formRef)
   const receipt = useWatch({ control, name: 'receipt' }) ?? null
+
+  // Mô tả gốc khi SỬA: schema cho phép giữ nguyên mô tả cũ dài hơn 60 ký tự,
+  // nên bộ đếm không được báo đỏ cho chính mô tả gốc đó.
+  const originalDescription = expense?.description ?? null
+  const descriptionTooLong = description.length > 60 && description !== originalDescription
+
+  const payerName = members.find((m) => m.id === payerId)?.name ?? ''
+  // Nhãn avatar phân biệt được giữa các thành viên ("H" nếu chỉ 1 người, "HI"/
+  // "HO" nếu nhiều người cùng chữ cái đầu) — tính 1 lần cho cả form.
+  const labels = useMemo(() => avatarLabels(members.map((m) => m.name)), [members])
+  const submitLabel = receiptLoading
+    ? 'Đang tải ảnh bill...'
+    : expense
+      ? 'Lưu thay đổi'
+      : mode === 'admin'
+        ? 'Thêm khoản chi'
+        : 'Gửi yêu cầu'
 
   const customTotal = shareMemberIds.reduce((sum, id) => sum + (Number(shareAmounts[id]) || 0), 0)
   const remaining = Math.round((Number(amount) || 0) - customTotal)
@@ -244,6 +449,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
     const payload: ExpensePayload = {
       date: values.date,
       description: values.description.trim(),
+      note: (values.note ?? '').trim(),
       amount: Math.round(values.amount),
       payerId: values.payerId,
       shareMemberIds: values.shareMemberIds,
@@ -278,28 +484,40 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
 
   return (
     <>
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+      <form ref={formRef} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
       {errors.root?.message && (
         <Alert variant="destructive">
           <AlertDescription>{errors.root.message}</AlertDescription>
         </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* 2 cột từ sm trở lên: trái là các field, phải là thẻ tóm tắt + nút Lưu.
+          Trước đây 1 cột 512px nên nút Lưu nằm tận cuối vùng cuộn — desktop
+          phải cuộn mới lưu được, mobile thì nút bị cắt khỏi màn hình. */}
+      <div className="grid gap-3.5 sm:grid-cols-[minmax(0,1fr)_260px] sm:items-start sm:gap-5">
+      <div className="flex min-w-0 flex-col gap-3.5">
+      {/* Ngày + Số tiền cùng 1 hàng khi đủ chỗ (kể cả mobile 390px): 2 ô ngắn,
+          xếp dọc thì form dài thêm 1 khối mà không được gì. Màn hẹp hơn (~320px)
+          thì auto-fit tự xuống 1 cột — nếu ép 2 cột, ô Ngày chỉ còn ~119px và
+          bị cắt mất phần năm ("12/2"). */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
+        {/* Ô Ngày dùng DatePicker của app (popover + lịch) thay cho
+            <input type="date">: input gốc trên iOS Safari bị chính CSS của app
+            (input[type=date] { -webkit-appearance: none }) làm mất khả năng mở
+            lịch, bấm vào không chọn được ngày; đồng thời Firefox tự vẽ thêm
+            icon lịch riêng nên ô hiện 2 icon chồng nhau. DatePicker chạy giống
+            nhau ở mọi trình duyệt và không cần icon lịch trong ô. */}
         <FormField id="expense-date" label="Ngày" required error={errors.date?.message}>
-          <div className="relative">
-            <Input
-              id="expense-date"
-              type="date"
-              className="pr-9"
-              aria-invalid={!!errors.date}
-              {...register('date')}
-            />
-            <CalendarDays
-              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
+          <DatePicker
+            id="expense-date"
+            value={date}
+            onChange={(v) => setValue('date', v, { shouldValidate: true })}
+            placeholder="Chọn ngày"
+            aria-label="Ngày chi"
+            hideIcon
+            clearable={false}
+            invalid={!!errors.date}
+          />
         </FormField>
         <FormField id="expense-amount" label="Số tiền (đ)" required error={errors.amount?.message}>
           <Input
@@ -314,12 +532,41 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
         </FormField>
       </div>
 
-      <FormField id="expense-description" label="Mô tả" required error={errors.description?.message}>
+      <FormField
+        id="expense-description"
+        label="Mô tả"
+        required
+        hint={
+          <span className={descriptionTooLong ? 'text-destructive' : undefined}>
+            {description.length}/60 ký tự
+          </span>
+        }
+        error={errors.description?.message}
+      >
         <Input
           id="expense-description"
           placeholder="VD: Ăn trưa, đổ xăng,..."
           aria-invalid={!!errors.description}
           {...register('description')}
+        />
+      </FormField>
+
+      {/* Ghi chú: phần dài dồn vào đây thay vì nhồi hết vào Mô tả. Không bắt
+          buộc. Không đặt maxLength cứng ở ô Mô tả — mô tả cũ dài hơn 60 ký tự
+          vẫn phải hiện nguyên khi mở sửa (xem createExpenseFormSchema). */}
+      <FormField
+        id="expense-note"
+        label="Ghi chú"
+        hint="Không bắt buộc, tối đa 1000 ký tự"
+        error={errors.note?.message}
+      >
+        <Textarea
+          id="expense-note"
+          rows={2}
+          maxLength={1000}
+          placeholder="VD: Ai ăn gì, chia thế nào, ghi chú thêm..."
+          aria-invalid={!!errors.note}
+          {...register('note')}
         />
       </FormField>
 
@@ -339,16 +586,17 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
       </FormField>
 
       <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/25 p-4">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <Label id="expense-share-label">Chia cho</Label>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={selectAllMembers}
+                aria-pressed={members.length > 0 && shareMemberIds.length === members.length}
                 className="rounded px-1.5 py-0.5 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
               >
-                Chọn tất cả
+                Tất cả
               </button>
               <span className="text-xs text-muted-foreground/50">·</span>
               <button
@@ -356,32 +604,25 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                 onClick={deselectAllMembers}
                 className="rounded px-1.5 py-0.5 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
               >
-                Bỏ chọn tất cả
+                Bỏ chọn
               </button>
             </div>
           </div>
-          <div
-            role="group"
-            aria-labelledby="expense-share-label"
-            className="grid grid-cols-2 gap-x-2 gap-y-0.5 sm:grid-cols-4"
-          >
-            {members.map((m) => {
-              const checked = shareMemberIds.includes(m.id)
-              return (
-                <label
-                  key={m.id}
-                  className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-accent/50"
-                >
-                  <Checkbox checked={checked} onCheckedChange={(v) => toggleMember(m.id, v === true)} />
-                  <span className="min-w-0 truncate">{m.name}</span>
-                </label>
-              )
-            })}
+          {/* Chip thay lưới checkbox: tên không còn bị cắt cụt ("Nguyễn...") và
+              chỉ cần 1 lần bấm là chọn/bỏ chọn thay vì nhắm vào ô vuông nhỏ. */}
+          <div role="group" aria-labelledby="expense-share-label" className="flex flex-wrap gap-1.5">
+            {members.map((m) => (
+              <MemberChip
+                key={m.id}
+                name={m.name}
+                label={labels.get(m.name) ?? '?'}
+                checked={shareMemberIds.includes(m.id)}
+                onToggle={(checked) => toggleMember(m.id, checked)}
+              />
+            ))}
           </div>
           {errors.shareMemberIds?.message && (
-            <p role="alert" className="text-xs text-destructive">
-              {errors.shareMemberIds.message}
-            </p>
+            <InlineError>{errors.shareMemberIds.message}</InlineError>
           )}
         </div>
 
@@ -428,20 +669,31 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
               <>
                 <div className="flex flex-col gap-2">
                   {items.map((item, idx) => (
-                    <div key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-card p-2.5">
-                      <div className="flex items-center gap-1.5">
+                    // Mỗi món là MỘT khối NỔI rõ: nền xám nhạt (bg-muted) + viền
+                    // + bóng nhẹ, đứng trên nền trắng của dialog — trước đây nền
+                    // bg-card trùng màu dialog nên chỉ còn đường viền mảnh, các
+                    // món trông như dính liền thành một khối. Ô nhập bên trong
+                    // vẫn là InputGroup liền (nền bg-background sáng hơn khối)
+                    // nên tách khối mà không phá quy ước "ô + nút là một khối".
+                    <div
+                      key={item.id}
+                      className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted p-2.5 shadow-xs"
+                    >
+                      <InputGroup size="sm">
                         <Input
+                          grouped
                           placeholder={`Món ${idx + 1} (không bắt buộc)`}
-                          className="h-8 flex-1"
+                          className="flex-1"
                           aria-label={`Tên món ${idx + 1}`}
                           value={item.name}
                           onChange={(e) => updateItemName(item.id, e.target.value)}
                         />
                         <Input
+                          grouped
                           type="text"
                           inputMode="decimal"
                           placeholder="Số tiền"
-                          className="h-8 w-28 shrink-0"
+                          className="w-28 shrink-0"
                           aria-label={`Số tiền món ${idx + 1}`}
                           value={item.amountText}
                           onChange={(e) => updateItemAmount(item.id, e.target.value)}
@@ -450,30 +702,25 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                           type="button"
                           onClick={() => removeItem(item.id)}
                           aria-label={`Xoá món ${idx + 1}`}
-                          className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/40"
+                          className="flex w-8 shrink-0 items-center justify-center text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
-                      </div>
-                      <div className={MEMBER_PICKER_GRID}>
+                      </InputGroup>
+                      {/* Avatar tròn thay lưới checkbox có tên: mỗi món lặp lại
+                          cả danh sách tên làm form dài gấp mấy lần. */}
+                      <div className="flex flex-wrap gap-1.5">
                         {members
                           .filter((m) => shareMemberIds.includes(m.id))
-                          .map((m) => {
-                            const checked = item.memberIds.includes(m.id)
-                            return (
-                              <label
-                                key={m.id}
-                                className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-accent/50"
-                              >
-                                <Checkbox
-                                  className="size-3.5"
-                                  checked={checked}
-                                  onCheckedChange={(v) => toggleItemMember(item.id, m.id, v === true)}
-                                />
-                                <span className="min-w-0 truncate">{m.name}</span>
-                              </label>
-                            )
-                          })}
+                          .map((m) => (
+                            <MemberAvatarToggle
+                              key={m.id}
+                              name={m.name}
+                              label={labels.get(m.name) ?? '?'}
+                              checked={item.memberIds.includes(m.id)}
+                              onToggle={(checked) => toggleItemMember(item.id, m.id, checked)}
+                            />
+                          ))}
                       </div>
                     </div>
                   ))}
@@ -498,25 +745,18 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                       : `Phần còn lại: ${formatCurrency(remainingForItems)} — chia cho`}
                   </p>
                   {remainingForItems >= 0 && (
-                    <div className={MEMBER_PICKER_GRID}>
+                    <div className="flex flex-wrap gap-1.5">
                       {members
                         .filter((m) => shareMemberIds.includes(m.id))
-                        .map((m) => {
-                          const checked = remainingMemberIds.includes(m.id)
-                          return (
-                            <label
-                              key={m.id}
-                              className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors hover:bg-accent/50"
-                            >
-                              <Checkbox
-                                className="size-3.5"
-                                checked={checked}
-                                onCheckedChange={(v) => toggleRemainingMember(m.id, v === true)}
-                              />
-                              <span className="min-w-0 truncate">{m.name}</span>
-                            </label>
-                          )
-                        })}
+                        .map((m) => (
+                          <MemberAvatarToggle
+                            key={m.id}
+                            name={m.name}
+                            label={labels.get(m.name) ?? '?'}
+                            checked={remainingMemberIds.includes(m.id)}
+                            onToggle={(checked) => toggleRemainingMember(m.id, checked)}
+                          />
+                        ))}
                     </div>
                   )}
                   {remainingForItems > 0 && remainingMemberIds.length === 0 && (
@@ -541,9 +781,7 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
                 </p>
 
                 {errors.shareAmounts?.message && (
-                  <p role="alert" className="text-xs text-destructive">
-                    {String(errors.shareAmounts.message)}
-                  </p>
+                  <InlineError>{String(errors.shareAmounts.message)}</InlineError>
                 )}
               </>
             )}
@@ -552,29 +790,64 @@ function ExpenseForm({ members, expense, mode, onDone }: ExpenseFormProps) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label>Ảnh bill (không bắt buộc)</Label>
         <ReceiptUpload
           value={receipt}
           onChange={(v) => setValue('receipt', v)}
           onErrorMessage={(m) => setError('receipt', { message: m })}
           onView={setBillSrc}
+          compact
         />
         {errors.receipt?.message && (
-          <p role="alert" className="text-xs text-destructive">
-            {errors.receipt.message}
-          </p>
+          <InlineError>{errors.receipt.message}</InlineError>
         )}
       </div>
+      </div>
 
-      <Button type="submit" loading={isSubmitting || receiptLoading} disabled={receiptLoading} className="self-stretch sm:self-start">
-        {receiptLoading
-          ? 'Đang tải ảnh bill...'
-          : expense
-            ? 'Lưu thay đổi'
-            : mode === 'admin'
-              ? 'Thêm khoản chi'
-              : 'Gửi yêu cầu'}
-      </Button>
+      {/* Cột phải (desktop): tóm tắt + nút Lưu. sticky để cuộn phần field bên
+          trái vẫn thấy nút Lưu — trước đây nút nằm cuối vùng cuộn.
+          top = chiều cao header sticky của dialog (đo thật), không phải 0: đặt 0
+          thì cột trượt vào dưới header (nền bg-card, z-10) và bị che mất phần
+          trên — đã đo được mất 60px đầu khi top-0. */}
+      <aside
+        style={{ top: dialogHeaderHeight }}
+        className="hidden min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-muted/25 p-3 sm:sticky sm:flex"
+      >
+        <p className="text-xs font-medium text-muted-foreground">Tóm tắt</p>
+        <ExpenseSummary
+          amount={Number(amount) || 0}
+          shareCount={shareMemberIds.length}
+          payerName={payerName}
+          itemCount={items.length}
+          splitUiMode={splitUiMode}
+        />
+        <div className="border-t border-border/70 pt-3">
+          <FormActions
+            label={submitLabel}
+            busy={isSubmitting || receiptLoading}
+            disabled={receiptLoading}
+            onCancel={onCancel}
+          />
+        </div>
+      </aside>
+      </div>
+
+      {/* Mobile: tóm tắt + nút dính đáy — form dài bao nhiêu cũng luôn thấy nút
+          Lưu (trước đây nút nằm tận cuối, bị cắt khỏi màn hình). Lề âm + padding
+          cùng cỡ để nền bg-card phủ kín bề ngang thẻ. */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 border-t border-border/70 bg-card px-5 py-3 sm:hidden">
+        <div className="mb-2 flex items-baseline justify-between gap-2 text-sm">
+          <span className="text-xs text-muted-foreground">
+            Tổng{shareMemberIds.length > 0 ? ` · ${shareMemberIds.length} người` : ''}
+          </span>
+          <span className="font-semibold tabular-nums">{formatCurrency(Number(amount) || 0)}</span>
+        </div>
+        <FormActions
+          label={submitLabel}
+          busy={isSubmitting || receiptLoading}
+          disabled={receiptLoading}
+          onCancel={onCancel}
+        />
+      </div>
       </form>
       <BillViewerDialog src={billSrc} onOpenChange={(open) => !open && setBillSrc(null)} />
     </>

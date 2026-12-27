@@ -91,11 +91,16 @@ router.put(
   '/expenses/:id',
   requireAdmin,
   asyncRoute(async (req, res) => {
-    const exists = await db.expenseExists(req.params.id);
-    if (!exists) return res.status(404).json({ error: 'Không tìm thấy khoản chi' });
+    // 1 query vừa kiểm tra tồn tại (404) vừa lấy mô tả gốc để cho phép giữ
+    // nguyên mô tả cũ dài hơn giới hạn 60 ký tự.
+    const originalDescription = await db.getExpenseDescription(req.params.id);
+    if (originalDescription === null) return res.status(404).json({ error: 'Không tìm thấy khoản chi' });
 
     const members = await db.getMembers();
-    const err = validateExpenseInput(req.body, members) || validateReceipt(req.body.receipt) || validateSplitItems(req.body.splitItems);
+    const err =
+      validateExpenseInput(req.body, members, { originalDescription }) ||
+      validateReceipt(req.body.receipt) ||
+      validateSplitItems(req.body.splitItems);
     if (err) return res.status(400).json({ error: err });
 
     await db.updateExpense(req.params.id, buildExpensePayload(req.body, members));
